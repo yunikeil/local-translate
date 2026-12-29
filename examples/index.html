@@ -15,11 +15,15 @@
     <h1>Local Translate Demo</h1>
     <section class="translation" aria-label="Translation">
       <div class="languages">
-        <button id="from" class="language" value="en" aria-label="Source language: English" popovertarget="picker">
+        <button id="from" class="language" value="en" aria-label="Source language: English"
+                title="Change source language" aria-haspopup="dialog" popovertarget="picker">
           <span>English</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg>
         </button>
-        <button id="to" class="language" value="zh" aria-label="Target language: Chinese" popovertarget="picker">
+        <button id="to" class="language" value="zh" aria-label="Target language: Chinese"
+                title="Change target language" aria-haspopup="dialog" popovertarget="picker">
           <span>Chinese</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg>
         </button>
       </div>
       <div class="texts">

@@ -109,6 +109,11 @@ try {
       const mic = document.querySelector('#mic').getBoundingClientRect();
       return left.bottom <= mic.top && mic.bottom <= right.bottom && left.right < right.left && left.top === right.top && document.documentElement.scrollWidth <= innerWidth;
     }));
+    for (const id of ['from', 'to']) {
+      const label = await page.locator('#' + id + ' span').boundingBox();
+      const icon = await page.locator('#' + id + ' svg').boundingBox();
+      assert(icon.x > label.x + label.width && icon.x + icon.width <= width);
+    }
     const translationBox = await page.locator('#model-title').boundingBox();
     const speechBox = await page.locator('#speech-title').boundingBox();
     if (width > 780) {
@@ -202,7 +207,8 @@ try {
   assert.match(await page.textContent('#speech-total'), /MiB saved/);
   assert.doesNotMatch(await page.textContent('#model-list'), /TinyASR/);
   if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-zh-audio.png', fullPage: true});
-  await page.click('#to');
+  await page.click('#to svg');
+  assert(await page.isVisible('#picker'));
   await page.fill('#search', 'рус');
   await page.press('#search', 'Enter');
   assert.equal(await page.textContent('#to span'), 'Russian');
@@ -218,7 +224,8 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-' + width + '.png', fullPage: true});
   }
-  await page.click('#from');
+  await page.click('#from svg');
+  assert(await page.isVisible('#picker'));
   await page.fill('#search', 'zh');
   await page.press('#search', 'Enter');
   assert.equal(await page.textContent('#from span'), 'Chinese');
