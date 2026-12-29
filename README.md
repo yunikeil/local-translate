@@ -16,7 +16,9 @@ npm run demo
 
 Open [the demo](http://127.0.0.1:4174/) and click **Try sample**. The demo detects English, transcribes a short recording and translates it into Spanish. Save the translated cues as SRT or WebVTT. **Open file** accepts your own file. Editing the transcript clears the timing data.
 
-The two model commands are optional. They prepare English, Spanish and Russian translation packs and English and Russian speech recognition for offline use with the local server. Run `npm run models -- en es fr` to prepare more translation packs, then restart the server. Missing pairs use the hosted models. Speech models for other languages load separately via Local Speech.
+The demo shows each TinyTranslate component and its compressed size. Opening the page or changing languages fetches no weights. Translation and speech recognition load missing files automatically when you use them. The trash buttons delete files from this browser. **Other saved models** includes speech models and files for other pairs. **Delete all** clears both kinds of cached models. Local server files stay on disk.
+
+The two model commands are optional. They prepare English, Spanish and Russian translation packs and English and Russian speech recognition for offline use with the local server. Run `npm run models -- en es fr` to prepare more translation packs, then restart the server. Missing translation files load from the pinned upstream revision. Speech models for other languages load separately via Local Speech.
 
 ## Install from a local checkout
 
@@ -106,6 +108,8 @@ Translation runs on a single worker. On slower devices, captions can lag behind 
 - `translate(text, { from, to, beam })` accepts plain text. The optional beam width is 1, 2 or 4 (default). Render results as text. Check proper names and technical terms before use.
 - The first English → Russian translation loads about 45 MiB of compressed model data. The five packs are core, both vocabularies, source encoder and target decoder. Cached downloads are reused when Cache Storage is available. Browsers can evict stored files.
 - `new Translator({ modelBaseUrl: '/models/', cache: true, onModel: ({ file, cached }) => console.log(file, cached) })` selects a directory and reports pack loads. Serve original gzip files as binary data without HTTP `Content-Encoding: gzip`. The loader checks Git blob IDs against [the pinned upstream tree](https://github.com/dkaraush/tinytranslate/tree/7a5531ca12c0712394664dd7dc9f94d888c9a6c5/models). By default files come from raw.githubusercontent.com. Model requests reveal the requested language packs to the host.
+- `onProgress: ({ file, loaded, total }) => console.log(file, loaded / total)` reports compressed bytes for each uncached translation file. With `modelBaseUrl` set, supply `modelFiles` to list the files present locally. Other files use the upstream URL. Without this list all translation files use the configured directory.
+- `await models.list(options)` returns file names, compressed sizes and cache status without fetching model data. Use `await models.remove(['es_out.ttpack.gz'], options)` to delete a cached file. Import `models` from `@localruntime/translate` and pass the same directory and file list used by your translator. Dispose any active translator to release its in-memory model.
 - Use HTTPS or localhost with Web Workers, WebAssembly, Web Crypto and DecompressionStream. A restrictive CSP must allow blob workers, WebAssembly compilation and connections to the selected model hosts. For fully offline operation, serve the app, both libraries and all required models locally.
 
 ## Verify

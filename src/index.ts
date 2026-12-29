@@ -1,16 +1,18 @@
-import { requireLanguage, upstream } from './catalog.js';
+import { requireLanguage } from './catalog.js';
+import { modelBase, type ModelOptions, type ModelProgress } from './models.js';
 import type { Request, Reply } from './protocol.js';
 
 export { languages, languageForLocale } from './catalog.js';
+export { models, type ModelOptions, type ModelInfo, type ModelProgress } from './models.js';
 export { translateSubtitles, type TranslatedSubtitles } from './subtitles.js';
 
 declare const WORKER_SOURCE: string;
 
-export interface TranslatorOptions {
-  /** Directory with the pinned TinyTranslate .ttpack.gz files. */
-  modelBaseUrl?: string | URL;
+export interface TranslatorOptions extends ModelOptions {
   /** Use browser Cache Storage for verified model files. Default true. */
   cache?: boolean;
+  /** Byte progress for each uncached model file being downloaded. */
+  onProgress?: (event: ModelProgress) => void;
   onModel?: (event: { file: string; cached: boolean }) => void;
 }
 
@@ -32,17 +34,18 @@ export class Translator {
   private disposed = false;
   private queue: Promise<void> = Promise.resolve();
   private rejectActive?: (reason: Error) => void;
-  private readonly base: string;
-  private readonly cache: boolean;
+  private readonly modelSettings: Pick<Request, 'base' | 'cache' | 'progress' | 'modelFiles'>;
+  private readonly onProgress?: TranslatorOptions['onProgress'];
   private readonly onModel?: TranslatorOptions['onModel'];
 
   constructor(options: TranslatorOptions = {}) {
-    const url = new URL(options.modelBaseUrl ?? upstream, globalThis.location?.href);
-    if (!['https:', 'http:'].includes(url.protocol) || url.search || url.hash) {
-      throw new TypeError('modelBaseUrl must be an HTTP(S) directory URL without a query or fragment');
-    }
-    this.base = url.href.endsWith('/') ? url.href : url.href + '/';
-    this.cache = options.cache ?? true;
+    this.modelSettings = {
+      base: modelBase(options.modelBaseUrl),
+      modelFiles: options.modelFiles?.slice(),
+      progress: Boolean(options.onProgress),
+      cache: options.cache ?? true,
+    };
+    this.onProgress = options.onProgress;
     this.onModel = options.onModel;
   }
 
@@ -54,7 +57,7 @@ export class Translator {
     const beam = options.beam ?? 4;
     if (![1, 2, 4].includes(beam)) throw new RangeError('beam must be 1, 2 or 4');
     if (from === to || !text.trim()) return text;
-    return this.enqueue({ from, to, text, beam, base: this.base, cache: this.cache });
+    return this.enqueue({ from, to, text, beam, ...this.modelSettings });
   }
 
   /** Accept a Local Speech file transcript or final live result. */
@@ -67,7 +70,7 @@ export class Translator {
     if (this.disposed) throw new Error('Translator is disposed');
     from = requireLanguage(from);
     to = requireLanguage(to);
-    if (from !== to) await this.enqueue({ from, to, text: '', beam: 4, base: this.base, cache: this.cache });
+    if (from !== to) await this.enqueue({ from, to, text: '', beam: 4, ...this.modelSettings });
   }
 
   dispose(): void {
@@ -106,7 +109,11 @@ export class Translator {
       worker.onerror = event => fail(new Error(event.message || 'Translation worker failed'));
       worker.onmessageerror = () => fail(new Error('Invalid worker message'));
       worker.onmessage = ({ data }: MessageEvent<Reply>) => {
-        if (data.type === 'model') {
+        if (data.type === 'progress') {
+          const { file, loaded, total } = data;
+          try { this.onProgress?.({ file, loaded, total }); }
+          catch (error) { fail(error instanceof Error ? error : new Error(String(error))); }
+        } else if (data.type === 'model') {
           try { this.onModel?.({ file: data.file, cached: data.cached }); }
           catch (error) { fail(error instanceof Error ? error : new Error(String(error))); }
         } else if (data.type === 'error') {

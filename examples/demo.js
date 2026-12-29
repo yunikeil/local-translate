@@ -1,4 +1,4 @@
-import { Translator, languages, languageForLocale, translateSubtitles } from '/translate.js';
+import { Translator, models, languages, languageForLocale, translateSubtitles } from '/translate.js';
 
 const $ = id => document.getElementById(id);
 const source = $('source'), output = $('output'), from = $('from'), to = $('to');
@@ -14,6 +14,7 @@ function setLanguage(button, code) {
   button.querySelector('span').textContent = name;
   button.setAttribute('aria-label', (button === from ? 'Source' : 'Target') + ' language: ' + name);
   (button === from ? source : output).lang = code;
+  renderModels();
 }
 
 function positionPicker() {
@@ -118,7 +119,9 @@ window.visualViewport?.addEventListener('scroll', positionPicker);
 const files = new Set(await (await fetch('/models.json')).json());
 const local = { modelBaseUrl: '/models/' };
 const hasSpeech = ['en-ru-uk.tzf.gz', 'tinylid.bin.gz', 'silero_vad.onnx.gz', 'tinypar.tpar.gz'].every(f => files.has(f));
-let engine, offline, transcript, subtitles, busy = false;
+const options = { ...local, modelFiles: [...files] };
+let engine, transcript, subtitles, busy = false;
+let catalog = [], otherSaved = [];
 
 function status(message, error = false) {
   $('status').classList.toggle('error', error);
@@ -134,24 +137,23 @@ function reset(clearAudio = true) {
   status('');
 }
 function getTranslator() {
-  const available = ['core', from.value, from.value + '_in', to.value, to.value + '_out']
-    .every(name => files.has(name + '.ttpack.gz'));
-  if (!engine || offline !== available) {
-    engine?.dispose();
-    offline = available;
-    engine = new Translator({
-      ...(available ? local : {}),
-      onModel: ({ file, cached }) => status((cached || available ? 'Loading ' : 'Downloading ') + file + '…')
-    });
-  }
-  return engine;
+  return engine ??= new Translator({
+    ...options,
+    onModel: ({ cached }) => {
+      if (!cached) status('Loading translation models…');
+    },
+    onProgress: ({ file, loaded, total }) => {
+      const row = $('model-list').querySelector('[data-file="' + file + '"]');
+      if (row) row.querySelector('.model-state').textContent =
+        loaded === total ? 'Loaded' : Math.floor(100 * loaded / total) + '%';
+    }
+  });
 }
 
 async function run(file) {
   if (busy) return;
-  busy = true;
   reset(Boolean(file));
-  for (const el of document.querySelectorAll('button,select,textarea')) el.disabled = true;
+  setBusy(true);
   try {
     if (file) {
       status('Detecting audio language…');
@@ -182,11 +184,7 @@ async function run(file) {
   } catch (error) {
     status(error.message, true);
   } finally {
-    busy = false;
-    for (const el of document.querySelectorAll('button,select,textarea')) el.disabled = false;
-    $('copy').disabled = !output.textContent;
-    $('translate').disabled = !source.value.trim();
-    await updateModels();
+    await finish();
   }
 }
 
@@ -231,57 +229,102 @@ for (const ext of ['srt', 'vtt']) {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
 }
-for (const id of ['translate', 'open', 'sample']) $(id).disabled = false;
-void updateModels();
+
+const formatSize = bytes => (bytes / 1048576).toFixed(1) + ' MiB';
+const totalSize = items => formatSize(items.reduce((sum, item) => sum + item.size, 0));
+
+function modelName(item) {
+  if (item.id) {
+    const labels = { 'silero-vad': 'Silero VAD', tinylid: 'TinyLID', tinypar: 'TinyPar' };
+    return labels[item.id] ?? 'TinyASR · ' + item.id.toUpperCase();
+  }
+  if (item.file === 'core.ttpack.gz') return 'Shared core';
+  const [code, role] = item.file.split(/[_.]/);
+  const component = { in: 'encoder', out: 'decoder' }[role] ?? 'vocabulary';
+  return names.of(code) + ' ' + component;
+}
+
+function modelRow(item) {
+  const row = $('model-row').content.firstElementChild.cloneNode(true);
+  row.dataset.file = item.file;
+  row.title = item.file;
+  row.querySelector('.model-name').textContent = modelName(item);
+  row.querySelector('.model-size').textContent = formatSize(item.size);
+  row.querySelector('.model-state').textContent = item.cached ? 'Saved' : 'On demand';
+  const button = row.querySelector('button');
+  button.hidden = !item.cached;
+  button.disabled = busy;
+  button.title = 'Delete ' + modelName(item);
+  button.setAttribute('aria-label', button.title);
+  button.onclick = () => removeModels([item]);
+  return row;
+}
+
+function renderModels() {
+  if (!catalog.length) return;
+  const a = from.value, b = to.value;
+  const current = a === b ? [] : ['core', a, a + '_in', b, b + '_out'].map(name =>
+    catalog.find(item => item.file === name + '.ttpack.gz'));
+  const needed = current.filter(item => !item.cached);
+  const saved = [...catalog.filter(item => item.cached), ...otherSaved];
+  const others = saved.filter(item => !current.includes(item));
+  $('model-title').textContent = 'TinyTranslate · ' + a.toUpperCase() + ' → ' + b.toUpperCase();
+  $('model-message').textContent = !current.length ? 'No model needed for the same language.'
+    : needed.length ? totalSize(needed) + ' will load automatically when you translate.'
+    : 'Ready offline';
+  $('model-list').replaceChildren(...current.map(modelRow));
+  $('model-total').textContent = totalSize(saved) + ' saved';
+  $('other-models').hidden = !others.length;
+  $('other-list').replaceChildren(...others.map(modelRow));
+  $('clear-models').hidden = !saved.length;
+  $('clear-models').onclick = () => removeModels(saved);
+}
 
 async function updateModels() {
-  const list = $('model-list'), message = $('model-message'), total = $('model-total');
-  const clear = $('clear-models');
+  const list = async (api, config) => (await api.list(config)).map(item => ({ ...item, api, config }));
+  catalog = await list(models, options);
+  // A file now served locally can still have an older copy from the hosted URL.
+  otherSaved = (await list(models, {})).filter(item => item.cached && files.has(item.file));
+  if (await globalThis.caches?.has('local-speech-models-v1').catch(() => false)) {
+    const { models: speechModels } = await import('/speech.js');
+    for (const config of [local, {}]) {
+      otherSaved.push(...(await list(speechModels, config)).filter(item => item.cached));
+    }
+  }
+  renderModels();
+}
+
+async function removeModels(items) {
+  const label = items.length === 1 ? modelName(items[0]) : 'all saved translation and speech models';
+  if (busy || !confirm('Delete ' + label + ' from this browser?')) return;
+  setBusy(true);
   try {
-    const cache = await caches.open('localruntime-translate-v1');
-    const groups = new Map();
-    const files = await cache.keys();
-    for (const request of files) {
-      const file = new URL(request.url).pathname.split('/').pop();
-      const code = file.split(/[_.]/)[0];
-      const name = languages.includes(code) ? names.of(code) : 'Translation core';
-      if (!groups.has(name)) groups.set(name, []);
-      groups.get(name).push(request);
-    }
-    const count = n => n + (n === 1 ? ' file' : ' files');
-    async function remove(requests, name) {
-      if (busy || !confirm('Delete ' + name + ' from this browser?')) return;
-      engine?.dispose();
-      engine = undefined;
-      try {
-        await Promise.all(requests.map(request => cache.delete(request)));
-      } catch {
-        status('Could not delete the selected models.', true);
-      }
-      await updateModels();
-    }
-    list.replaceChildren();
-    for (const [name, requests] of groups) {
-      const item = $('model-row').content.firstElementChild.cloneNode(true);
-      item.querySelector('.model-name').textContent = name;
-      item.querySelector('.model-size').textContent = count(requests.length);
-      const button = item.querySelector('button');
-      button.title = 'Delete ' + name;
-      button.setAttribute('aria-label', button.title);
-      button.disabled = busy;
-      button.onclick = () => remove(requests, name);
-      list.append(item);
-    }
-    total.textContent = count(files.length);
-    message.hidden = files.length > 0;
-    message.textContent = 'No translation models saved in this browser.';
-    clear.hidden = !files.length;
-    clear.onclick = () => remove(files, 'all downloaded translation models');
-  } catch {
-    clear.hidden = true;
-    list.replaceChildren();
-    total.textContent = '';
-    message.hidden = false;
-    message.textContent = 'Browser storage is unavailable.';
+    engine?.dispose();
+    engine = undefined;
+    for (const item of items) await item.api.remove([item.file], item.config);
+    status('Removed from this browser.');
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    await finish();
   }
 }
+
+function setBusy(value) {
+  busy = value;
+  for (const el of document.querySelectorAll('button,textarea')) el.disabled = value;
+  $('copy').disabled = value || !output.textContent;
+  $('translate').disabled = value || !source.value.trim();
+}
+
+async function finish() {
+  try {
+    await updateModels();
+  } catch {
+    $('model-message').textContent = 'Could not read browser storage.';
+  } finally {
+    setBusy(false);
+  }
+}
+
+await finish();

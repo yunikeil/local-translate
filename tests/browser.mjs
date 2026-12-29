@@ -21,7 +21,8 @@ try {
     const { Translator, translateSubtitles } = await import('/translate.js');
     const { Speech } = await import('/speech.js');
     const events = [];
-    const options = { modelBaseUrl: '/models/', onModel: e => events.push(e) };
+    const progress = [];
+    const options = { modelBaseUrl: '/models/', onModel: e => events.push(e), onProgress: e => progress.push(e) };
     const t = new Translator(options);
     const file = await (await fetch('/sample.wav')).blob();
     const transcript = await Speech.transcribe(file, { language: ['en', 'ru'], modelBaseUrl: '/models/' });
@@ -32,7 +33,7 @@ try {
     ]);
     const subs = await translateSubtitles(t, transcript, 'ru');
     t.dispose();
-    return { ru, en, translation, events, language: transcript.language, text: transcript.text,
+    return { ru, en, translation, events, progress, language: transcript.language, text: transcript.text,
       original: transcript.toVTT(), vtt: subs.toVTT(), srt: subs.toSRT() };
   });
   console.log('Transcript:', results.text, '\nTranslation:', results.translation);
@@ -47,6 +48,12 @@ try {
   assert.deepEqual(timings(results.original), timings(results.vtt));
   assert.deepEqual(timings(results.original), timings(results.srt.replaceAll(',', '.')));
   assert.equal(results.events.filter(e => !e.cached).length, 7);
+  for (const {file} of results.events.filter(e => !e.cached)) {
+    const updates = results.progress.filter(e => e.file === file);
+    assert.equal(updates[0].loaded, 0);
+    assert.equal(updates.at(-1).loaded, updates[0].total);
+    assert.equal(updates.filter(e => e.loaded === e.total).length, 1);
+  }
   await page.context().setOffline(true);
   const cached = await page.evaluate(async () => {
     const { Translator } = await import('/translate.js');
@@ -62,7 +69,11 @@ try {
   assert(cached.events.every(e => e.cached));
   await page.context().setOffline(false);
   // Start the demo with a fresh translation cache after testing the SDK in this isolated context.
-  await page.evaluate(() => caches.delete('localruntime-translate-v1'));
+  await page.evaluate(() => Promise.all(['localruntime-translate-v1','local-speech-models-v1'].map(key => caches.delete(key))));
+  const downloads = [];
+  page.on('request', request => {
+    if (request.url().endsWith('.gz')) downloads.push(request.url().split('/').pop());
+  });
   await page.goto(url);
   await page.waitForSelector('#translate:enabled');
   assert.equal(await page.title(), 'Local Translate Demo');
@@ -70,6 +81,10 @@ try {
   assert.equal(await page.textContent('#to span'), 'Spanish');
   assert.match(await page.textContent('#output'), /Buenos días/i);
   await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.locator('#model-list li').count(), 5);
+  assert.match(await page.textContent('#model-title'), /TinyTranslate.*EN → ES/);
+  assert.equal(await page.locator('#storage button:visible').count(), 0);
+  assert.match(await page.textContent('#model-message'), /MiB.*automatically/);
   for (const width of [1200, 360, 320]) {
     await page.setViewportSize({ width, height: 800 });
     assert(await page.evaluate(() => {
@@ -83,17 +98,36 @@ try {
   assert.equal(await page.textContent('#from span'), 'Spanish');
   assert.match(await page.inputValue('#source'), /Buenos días/i);
   await page.click('#swap');
+  assert.deepEqual(downloads, []);
   await page.click('#translate');
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'Translation ready');
   console.log('Default translation:', await page.textContent('#output'));
   assert.match(await page.textContent('#output'), /buenos días/i);
-  await page.waitForFunction(() => document.querySelector('#model-total').textContent === '5 files');
-  assert.equal(await page.locator('#model-list li').count(), 3);
+  await page.waitForFunction(() => document.querySelector('#model-message').textContent === 'Ready offline');
+  assert.equal(await page.locator('#model-list button:visible').count(), 5);
+  assert.equal(downloads.length, 5);
+  assert.deepEqual(downloads.slice().sort(), ['core','en','en_in','es','es_out'].map(key => key + '.ttpack.gz').sort());
+  assert.equal(await page.getByRole('button', {name: /^Download( |$)/}).count(), 0);
   assert.match(await page.textContent('#model-list'), /Spanish/);
   if (process.env.PREVIEW) {
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.screenshot({path: '../local-translate-en-es.png', fullPage: true});
   }
+  await page.reload();
+  await page.waitForSelector('#translate:enabled');
+  assert.match(await page.textContent('#model-message'), /Ready offline/);
+  await page.click('#translate');
+  await page.waitForSelector('#translate:enabled');
+  assert.equal(downloads.length, 5);
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', {name: 'Delete Spanish decoder'}).click();
+  await page.waitForSelector('#translate:enabled');
+  assert.equal(await page.locator('#model-list button:visible').count(), 4);
+  assert.match(await page.textContent('#model-message'), /automatically/);
+  assert.equal(downloads.length, 5);
+  await page.click('#translate');
+  await page.waitForSelector('#translate:enabled');
+  assert.deepEqual(downloads.slice(5), ['es_out.ttpack.gz']);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.click('#sample');
   await page.waitForSelector('#vtt:visible', { timeout: 60000 }).catch(async error => {
@@ -102,6 +136,8 @@ try {
   });
   assert.match(await page.inputValue('#source'), /local speech/i);
   assert.match(await page.textContent('#output'), /dispositivo/i);
+  await page.waitForSelector('#translate:enabled');
+  assert.match(await page.textContent('#other-list'), /TinyASR/);
   if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-es-audio.png', fullPage: true});
   await page.click('#to');
   await page.fill('#search', 'рус');
@@ -127,6 +163,11 @@ try {
   assert.equal(await page.textContent('#to span'), 'Russian');
   await page.fill('#source', 'Edited.');
   assert(await page.isHidden('#srt'));
+  page.once('dialog', dialog => dialog.accept());
+  await page.click('#clear-models');
+  await page.waitForSelector('#translate:enabled');
+  assert.equal(await page.textContent('#model-total'), '0.0 MiB saved');
+  assert.equal(await page.locator('#storage button:visible').count(), 0);
   const live = await page.evaluate(async () => {
     const { Speech } = await import('/speech.js');
     const { Translator } = await import('/translate.js');

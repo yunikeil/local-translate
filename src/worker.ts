@@ -1,4 +1,4 @@
-import hashes from './packs.json' with { type: 'json' };
+import { loadPack } from './models.js';
 import type { Request, Reply } from './protocol.js';
 
 declare const SIMD_WASM: string;
@@ -26,34 +26,13 @@ async function startEngine() {
   return instance.exports as unknown as Engine;
 }
 
-// Compare the compressed Git blob with the pinned tree, including cache hits.
-async function checked(response: Response, file: string) {
-  const bytes = await response.arrayBuffer();
-  const blob = new Blob(['blob ' + bytes.byteLength + '\0', bytes]);
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', await blob.arrayBuffer()));
-  const id = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
-  if (id !== hashes[file as keyof typeof hashes]) throw new Error('Model version mismatch: ' + file);
-  return bytes;
-}
-
 async function pack(name: string, job: Request) {
   const file = name + '.ttpack.gz';
-  const url = job.base + file;
-  const cache = job.cache && self.caches ? await caches.open('localruntime-translate-v1').catch(() => undefined) : undefined;
-  const hit = await cache?.match(url).catch(() => undefined);
-  if (hit) {
-    const bytes = await checked(hit, file).catch(() => undefined);
-    if (bytes) {
-      send({ type: 'model', file, cached: true });
-      return inflate(bytes);
-    }
-    await cache?.delete(url).catch(() => {});
-  }
-  send({ type: 'model', file, cached: false });
-  const response = await fetch(url, { credentials: 'omit', cache: job.cache ? 'default' : 'no-store' });
-  if (!response.ok) throw new Error(file + ' HTTP ' + response.status);
-  const bytes = await checked(response, file);
-  await cache?.put(url, new Response(bytes)).catch(() => {});
+  const bytes = await loadPack(file, {
+    ...job,
+    onModel: cached => send({ type: 'model', file, cached }),
+    onProgress: job.progress ? event => send({ type: 'progress', ...event }) : undefined,
+  });
   return inflate(bytes);
 }
 

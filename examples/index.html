@@ -62,23 +62,28 @@
 
     <section id="storage" aria-labelledby="model-title">
       <div class="summary">
-        <h2 id="model-title">Downloaded models</h2>
+        <h2 id="model-title">TinyTranslate</h2>
         <span id="model-total" role="status"></span>
       </div>
-      <ul id="model-list"></ul>
+      <p id="model-message"></p>
+      <ul id="model-list" class="models"></ul>
+      <details id="other-models" hidden>
+        <summary>Other saved models</summary>
+        <ul id="other-list" class="models"></ul>
+      </details>
       <button id="clear-models" hidden>Delete all</button>
       <template id="model-row">
         <li>
           <span class="model-name"></span>
           <span class="model-size"></span>
-          <button type="button">
+          <span class="model-state"></span>
+          <button type="button" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
             </svg>
           </button>
         </li>
       </template>
-      <p id="model-message" hidden></p>
     </section>
   </main>
   <footer>
