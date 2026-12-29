@@ -1,0 +1,37 @@
+{
+  "name": "@localruntime/translate",
+  "version": "0.1.0",
+  "description": "On-device text and speech transcript translation in the browser with TinyTranslate and WebAssembly.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/*.d.ts",
+    "dist/index.js",
+    "NOTICE",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc && node scripts/build.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "test:browser": "npm run build && node tests/browser.mjs",
+    "models": "node scripts/models.mjs",
+    "demo": "node scripts/server.mjs",
+    "prepack": "npm run build",
+    "models:speech": "node scripts/speech-models.mjs"
+  },
+  "devDependencies": {
+    "@localruntime/speech": "0.1.1",
+    "esbuild": "0.27.7",
+    "playwright": "^1.57.0",
+    "typescript": "~5.9.3"
+  }
+}

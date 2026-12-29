@@ -1,0 +1,9 @@
+Local Translate
+
+Includes unmodified TinyTranslate WebAssembly binaries from dkaraush/tinytranslate,
+revision 7a5531ca12c0712394664dd7dc9f94d888c9a6c5, under Apache License 2.0.
+https://github.com/dkaraush/tinytranslate
+The model packs at the same revision are downloaded separately.
+
+The demo audio sample comes from yunikeil/local-speech, revision b287bf9,
+under Apache License 2.0. https://github.com/yunikeil/local-speech

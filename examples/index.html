@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local Translate</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/demo.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <svg viewBox="0 0 42 42" width="42" height="42" aria-hidden="true">
+        <rect width="42" height="42" rx="12" fill="#215447"/>
+        <path d="M10 16h21l-5-5m6 15H11l5 5" fill="none" stroke="#e0ffab" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <h1>Local Translate</h1>
+    </header>
+    <p class="intro">Translate text or audio in your browser. Your files stay on this device.</p>
+    <section aria-label="Translation">
+      <div class="languages">
+        <select id="from" aria-label="Source language"></select>
+        <button id="swap" title="Swap languages" aria-label="Swap languages">⇄</button>
+        <select id="to" aria-label="Target language"></select>
+      </div>
+      <div class="panels">
+        <div class="panel">
+          <textarea id="source" aria-label="Source text" dir="auto" placeholder="Type or paste text…" spellcheck="false">Good morning! How are you today?</textarea>
+          <div class="actions">
+            <button id="open">Open audio</button>
+            <input id="audio" type="file" accept="audio/*" hidden>
+            <button id="sample">Try sample</button>
+          </div>
+        </div>
+        <div class="panel result">
+          <div id="output" dir="auto" aria-label="Translation" aria-live="polite"></div>
+          <div class="actions">
+            <button id="copy" disabled>Copy</button>
+            <button id="srt" hidden>Save SRT</button>
+            <button id="vtt" hidden>Save VTT</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <div role="status" id="status">Loading…</div>
+      <button id="translate" disabled>Translate</button>
+    </footer>
+    <p class="note">Audio language is detected automatically. New languages may need a model download.</p>
+  </main>
+</body>
+</html>
