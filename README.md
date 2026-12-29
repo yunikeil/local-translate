@@ -14,9 +14,9 @@ npm run models:speech
 npm run demo
 ```
 
-Open [the demo](http://127.0.0.1:4174/) and click **Try sample**. The demo detects English, transcribes a short recording and translates it into Spanish. Save the translated cues as SRT or WebVTT. **Open file** accepts your own file. Editing the transcript clears the timing data.
+Open [the demo](http://127.0.0.1:4174/) and type or paste text on the left. Translation starts automatically after a 300 ms pause. Selecting a language updates the translation immediately. Use **Try sample** to test audio. The demo detects English, transcribes a short recording and translates it into Spanish. Save the translated cues as SRT or WebVTT. **Open file** accepts your own file. Editing the transcript clears the timing data.
 
-The demo shows each TinyTranslate component and its compressed size. Opening the page or changing languages fetches no weights. Translation and speech recognition load missing files automatically when you use them. The trash buttons delete files from this browser. **Other saved models** includes speech models and files for other pairs. **Delete all** clears both kinds of cached models. Local server files stay on disk.
+The demo shows each TinyTranslate component and its compressed size. Opening the page displays a pretranslated example without loading model weights. Changing a language with nonempty input starts a translation. Translation and speech recognition load missing files automatically when you use them. The trash buttons delete files from this browser. **Other saved models** includes speech models and files for other pairs. **Delete all** clears both kinds of cached models. Local server files stay on disk.
 
 The two model commands are optional. They prepare English, Spanish and Russian translation packs and English and Russian speech recognition for offline use with the local server. Run `npm run models -- en es fr` to prepare more translation packs, then restart the server. Missing translation files load from the pinned upstream revision. Speech models for other languages load separately via Local Speech.
 

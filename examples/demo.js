@@ -56,7 +56,7 @@ function setupLanguages() {
     row.addEventListener("click", () => {
       if (anchor.value !== code) {
         setLanguage(anchor, code);
-        reset(anchor === from);
+        schedule(0, anchor === from);
       }
       picker.hidePopover();
       anchor.focus({preventScroll:true});
@@ -122,25 +122,39 @@ const hasSpeech = ['en-ru-uk.tzf.gz', 'tinylid.bin.gz', 'silero_vad.onnx.gz', 't
 const options = { ...local, modelFiles: [...files] };
 let engine, transcript, subtitles, busy = false;
 let catalog = [], otherSaved = [];
+let revision = 0, activeRevision = 0, timer, pending = false;
 
 function status(message, error = false) {
   $('status').classList.toggle('error', error);
   $('status').textContent = message;
 }
 function reset(clearAudio = true) {
+  clearTimeout(timer);
+  pending = false;
+  revision++;
   if (clearAudio) transcript = null;
   subtitles = null;
   output.textContent = '';
   $('srt').hidden = $('vtt').hidden = true;
   $('copy').disabled = true;
-  $('translate').disabled = !source.value.trim();
   status('');
 }
+
+// Keep at most one waiting translation, even if a model takes a while to load.
+function schedule(delay = 300, clearAudio = true) {
+  reset(clearAudio);
+  if (!source.value.trim()) return;
+  timer = setTimeout(() => {
+    if (busy) pending = true;
+    else run();
+  }, delay);
+}
+
 function getTranslator() {
   return engine ??= new Translator({
     ...options,
     onModel: ({ cached }) => {
-      if (!cached) status('Loading translation models…');
+      if (!cached && activeRevision === revision) status('Loading translation models…');
     },
     onProgress: ({ file, loaded, total }) => {
       const row = $('model-list').querySelector('[data-file="' + file + '"]');
@@ -152,10 +166,17 @@ function getTranslator() {
 
 async function run(file) {
   if (busy) return;
-  reset(Boolean(file));
-  setBusy(true);
+  if (file) reset();
+  activeRevision = revision;
+  const current = () => revision === activeRevision;
+  setBusy(true, !file);
   try {
     if (file) {
+      if (file === 'sample') {
+        const response = await fetch('/sample.wav');
+        if (!response.ok) throw new Error('Cannot load example audio.');
+        file = await response.blob();
+      }
       status('Detecting audio language…');
       const { Speech } = await import('/speech.js');
       const detected = await Speech.detectLanguage(file, hasSpeech ? local : {});
@@ -169,38 +190,51 @@ async function run(file) {
       transcript = result;
       setLanguage(from, code);
       source.value = result.text;
+      setBusy(true, true);
     }
     status('Translating…');
     const translator = getTranslator();
-    output.textContent = transcript
+    const translated = transcript
       ? await translator.translateSpeech(transcript, to.value)
       : await translator.translate(source.value, { from: from.value, to: to.value });
+    if (!current()) return;
+    output.textContent = translated;
     if (transcript) {
       status('Translating subtitles…');
-      subtitles = await translateSubtitles(translator, transcript, to.value);
+      const cues = await translateSubtitles({
+        translate(text, pair) {
+          if (!current()) throw new DOMException('Transcript changed', 'AbortError');
+          return translator.translate(text, pair);
+        }
+      }, transcript, to.value);
+      if (!current()) return;
+      subtitles = cues;
       $('srt').hidden = $('vtt').hidden = false;
     }
     status(from.value === to.value ? 'Same language selected. Original text shown.' : 'Translation ready');
   } catch (error) {
-    status(error.message, true);
+    if (current()) status(error.message, true);
   } finally {
     await finish();
   }
 }
 
-source.oninput = () => reset();
-$('translate').onclick = () => run();
+source.oncompositionstart = () => reset();
+source.oncompositionend = () => schedule();
+source.oninput = event => {
+  if (event.isComposing) reset();
+  else schedule();
+};
 $('swap').onclick = () => {
   const previous = from.value;
   setLanguage(from, to.value);
   setLanguage(to, previous);
   const original = source.value, translated = output.textContent;
-  source.value = translated || original;
+  if (!translated) return schedule(0);
+  source.value = translated;
   reset();
-  if (translated) {
-    output.textContent = original;
-    $('copy').disabled = false;
-  }
+  output.textContent = original;
+  $('copy').disabled = !original;
 };
 $('open').onclick = () => $('audio').click();
 $('audio').onchange = event => {
@@ -208,13 +242,7 @@ $('audio').onchange = event => {
   event.target.value = '';
   if (file) run(file);
 };
-$('sample').onclick = async () => {
-  try {
-    const response = await fetch('/sample.wav');
-    if (!response.ok) throw new Error('Cannot load example audio.');
-    await run(await response.blob());
-  } catch (error) { status(error.message, true); }
-};
+$('sample').onclick = () => run('sample');
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(output.textContent); status('Copied'); }
   catch { status('Select and copy the translation manually.', true); }
@@ -310,11 +338,13 @@ async function removeModels(items) {
   }
 }
 
-function setBusy(value) {
+function setBusy(value, editable = false) {
   busy = value;
-  for (const el of document.querySelectorAll('button,textarea')) el.disabled = value;
+  for (const el of document.querySelectorAll('button,textarea')) {
+    const input = el === source || el.closest('.languages, #picker');
+    el.disabled = value && !(editable && input);
+  }
   $('copy').disabled = value || !output.textContent;
-  $('translate').disabled = value || !source.value.trim();
 }
 
 async function finish() {
@@ -324,6 +354,10 @@ async function finish() {
     $('model-message').textContent = 'Could not read browser storage.';
   } finally {
     setBusy(false);
+    if (pending) {
+      pending = false;
+      run();
+    }
   }
 }
 
