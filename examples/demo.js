@@ -1,5 +1,5 @@
-import { Translator, models, languages, languageForLocale, translateSubtitles } from '/translate.js';
-import { Speech, models as speechModels } from '/speech.js';
+import { Translator, models, languages, languageForLocale, translateSubtitles } from './translate.js';
+import { Speech, models as speechModels } from './speech.js';
 
 const $ = id => document.getElementById(id);
 const source = $('source'), output = $('output'), from = $('from'), to = $('to');
@@ -118,8 +118,8 @@ window.addEventListener('scroll', positionPicker);
 window.visualViewport?.addEventListener('resize', positionPicker);
 window.visualViewport?.addEventListener('scroll', positionPicker);
 
-const files = new Set(await (await fetch('/models.json')).json());
-const local = { modelBaseUrl: '/models/' };
+const files = new Set(await (await fetch('./models.json')).json());
+const local = { modelBaseUrl: './models/' };
 const hasSpeech = ['en-ru-uk.tzf.gz', 'tinylid.bin.gz', 'silero_vad.onnx.gz', 'tinypar.tpar.gz'].every(f => files.has(f));
 const options = { ...local, modelFiles: [...files] };
 let recording, engine, transcript, subtitles, busy = false;

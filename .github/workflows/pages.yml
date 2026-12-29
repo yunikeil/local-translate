@@ -1,0 +1,59 @@
+name: Deploy demo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'examples/**'
+      - 'src/**'
+      - 'wasm/**'
+      - 'scripts/build.mjs'
+      - 'package*.json'
+      - 'tsconfig.json'
+      - 'LICENSE'
+      - 'NOTICE'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: github-pages
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm test
+      - name: Assemble static demo
+        run: |
+          mkdir _site
+          cp examples/{index.html,demo.js,style.css,Inter-LICENSE.txt} examples/*.woff2 LICENSE NOTICE _site/
+          cp dist/index.js _site/translate.js
+          cp node_modules/@localruntime/speech/dist/index.js _site/speech.js
+          # With no local packs, both libraries fetch models on first use.
+          echo '[]' > _site/models.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,9 +1,43 @@
 {
   "name": "@localruntime/translate",
   "version": "0.1.0",
-  "description": "On-device text and speech transcript translation in the browser with TinyTranslate and WebAssembly.",
+  "description": "Translate text, speech and subtitles between 82 languages in the browser with TinyTranslate and WebAssembly. No runtime dependencies.",
   "type": "module",
   "license": "Apache-2.0",
+  "homepage": "https://yunikeil.github.io/local-translate/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yunikeil/local-translate.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yunikeil/local-translate/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "machine-translation",
+    "translation",
+    "translator",
+    "tinytranslate",
+    "offline",
+    "on-device",
+    "browser",
+    "webassembly",
+    "wasm",
+    "typescript",
+    "javascript",
+    "multilingual",
+    "speech-translation",
+    "subtitles",
+    "live-captions",
+    "webvtt",
+    "srt",
+    "zero-dependencies",
+    "text-translation",
+    "web-worker",
+    "tinyasr"
+  ],
   "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
