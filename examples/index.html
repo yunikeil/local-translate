@@ -11,37 +11,24 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main class="workspace">
+  <main class="workspace" aria-busy="true">
     <h1>Local Translate Demo</h1>
     <section class="translation" aria-label="Translation">
       <div class="languages">
         <button id="from" class="language" value="en" aria-label="Source language: English" popovertarget="picker">
           <span>English</span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
         </button>
-        <button id="swap" title="Swap languages" aria-label="Swap languages">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-5-5m5 13H3l5 5"/></svg>
-        </button>
-        <button id="to" class="language" value="es" aria-label="Target language: Spanish" popovertarget="picker">
-          <span>Spanish</span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        <button id="to" class="language" value="zh" aria-label="Target language: Chinese" popovertarget="picker">
+          <span>Chinese</span>
         </button>
       </div>
       <div class="texts">
         <textarea id="source" lang="en" aria-label="Source text" dir="auto" placeholder="Type or paste text to translate…" spellcheck="false" rows="3" autocomplete="off">Good morning! How are you today?</textarea>
-        <div id="output" lang="es" dir="auto" aria-label="Translation" aria-live="polite" tabindex="0">¡Buenos días! ¿Cómo estás hoy?</div>
+        <div id="output" lang="zh" dir="auto" aria-label="Translation" aria-live="polite" tabindex="0">早上好！你今天过得怎么样？</div>
       </div>
-      <div class="controls">
-        <div class="actions">
-          <button id="open" title="Detect the language and translate an audio file" disabled>Open file</button>
-          <button id="sample" aria-label="Try the built-in English sample" disabled>Try sample</button>
-          <input id="audio" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm,.opus" hidden>
-        </div>
-        <div class="exports">
-          <button id="copy">Copy text</button>
-          <button id="srt" hidden aria-label="Download SRT captions">SRT ↓</button>
-          <button id="vtt" hidden aria-label="Download VTT captions">VTT ↓</button>
-        </div>
+      <div class="exports">
+        <button id="srt" hidden aria-label="Download SRT captions">SRT</button>
+        <button id="vtt" hidden aria-label="Download VTT captions">VTT</button>
       </div>
       <p role="status" id="status"></p>
     </section>
@@ -59,11 +46,11 @@
       <p id="no-match" role="status" hidden>No languages found</p>
     </div>
 
-    <section id="storage" aria-labelledby="model-title">
-      <div class="summary">
-        <h2 id="model-title">TinyTranslate</h2>
-        <span id="model-total" role="status"></span>
-      </div>
+    <details id="storage">
+      <summary class="summary">
+        <span id="model-title">TinyTranslate</span>
+        <span id="model-total"></span>
+      </summary>
       <p id="model-message"></p>
       <ul id="model-list" class="models"></ul>
       <details id="other-models" hidden>
@@ -83,14 +70,8 @@
           </button>
         </li>
       </template>
-    </section>
+    </details>
   </main>
-  <footer>
-    <nav aria-label="More">
-      <a href="https://yunikeil.github.io/local-speech/">Local Speech Demo</a>
-      <a href="./demo.js">Demo source</a>
-    </nav>
-  </footer>
   <script type="module" src="./demo.js"></script>
 </body>
 </html>

@@ -75,19 +75,22 @@ try {
     if (request.url().endsWith('.gz')) downloads.push(request.url().split('/').pop());
   });
   await page.goto(url);
-  await page.waitForSelector('#open:enabled');
+  await page.waitForSelector('.workspace[aria-busy="false"]');
   assert.equal(await page.title(), 'Local Translate Demo');
   assert.equal(await page.getByRole('button', { name: 'Translate', exact: true }).count(), 0);
   const waitForTranslation = async () => {
-    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Translation ready');
-    await page.waitForSelector('#open:enabled');
+    await page.waitForFunction(() => document.querySelector('#output').textContent.trim());
+    await page.waitForSelector('.workspace[aria-busy="false"]');
   };
   assert.equal(await page.textContent('#from span'), 'English');
-  assert.equal(await page.textContent('#to span'), 'Spanish');
-  assert.match(await page.textContent('#output'), /Buenos días/i);
+  assert.equal(await page.textContent('#to span'), 'Chinese');
+  assert.match(await page.textContent('#output'), /早上好/);
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('#model-list li').count(), 5);
-  assert.match(await page.textContent('#model-title'), /TinyTranslate.*EN → ES/);
+  assert.equal(await page.textContent('#model-title'), 'TinyTranslate');
+  assert.equal(await page.locator('#open, #sample, #swap, #copy, footer').count(), 0);
+  assert.equal(await page.locator('button:visible').count(), 2);
+  assert.equal(await page.isVisible('#model-list'), false);
   assert.equal(await page.locator('#storage button:visible').count(), 0);
   assert.match(await page.textContent('#model-message'), /MiB.*automatically/);
   for (const width of [1200, 360, 320]) {
@@ -99,10 +102,6 @@ try {
     }));
     if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-home-' + width + '.png', fullPage: true});
   }
-  await page.click('#swap');
-  assert.equal(await page.textContent('#from span'), 'Spanish');
-  assert.match(await page.inputValue('#source'), /Buenos días/i);
-  await page.click('#swap');
   assert.deepEqual(downloads, []);
   // Hold a real model response until a newer input has superseded the running request.
   let release;
@@ -132,48 +131,56 @@ try {
   await waitForTranslation();
   assert.equal(await page.evaluate(() => window.observed.length), 1);
   console.log('Default translation:', await page.textContent('#output'));
-  assert.match(await page.textContent('#output'), /buenos días/i);
+  assert.match(await page.textContent('#output'), /早上好/);
   await page.waitForFunction(() => document.querySelector('#model-message').textContent === 'Ready offline');
+  await page.click('#storage > summary');
   assert.equal(await page.locator('#model-list button:visible').count(), 5);
   assert.equal(downloads.length, 5);
-  assert.deepEqual(downloads.slice().sort(), ['core','en','en_in','es','es_out'].map(key => key + '.ttpack.gz').sort());
+  assert.deepEqual(downloads.slice().sort(), ['core','en','en_in','zh','zh_out'].map(key => key + '.ttpack.gz').sort());
   assert.equal(await page.getByRole('button', {name: /^Download( |$)/}).count(), 0);
-  assert.match(await page.textContent('#model-list'), /Spanish/);
+  assert.match(await page.textContent('#model-list'), /Chinese/);
   if (process.env.PREVIEW) {
     await page.setViewportSize({ width: 1200, height: 800 });
-    await page.screenshot({path: '../local-translate-en-es.png', fullPage: true});
+    await page.screenshot({path: '../local-translate-en-zh.png', fullPage: true});
   }
   await page.reload();
-  await page.waitForSelector('#open:enabled');
+  await page.waitForSelector('.workspace[aria-busy="false"]');
   assert.match(await page.textContent('#model-message'), /Ready offline/);
   await page.fill('#source', '');
   await page.locator('#source').pressSequentially('Hello world!', {delay: 20});
   await waitForTranslation();
-  assert.match(await page.textContent('#output'), /hola/i);
+  assert.match(await page.textContent('#output'), /世界/);
   await page.fill('#source', '   ');
   await page.waitForTimeout(350);
   assert.equal(await page.textContent('#output'), '');
   assert.equal(downloads.length, 5);
+  if (!await page.isVisible('#model-list')) await page.click('#storage > summary');
   page.once('dialog', dialog => dialog.accept());
-  await page.getByRole('button', {name: 'Delete Spanish decoder'}).click();
-  await page.waitForSelector('#open:enabled');
+  await page.getByRole('button', {name: 'Delete Chinese decoder'}).click();
+  await page.waitForSelector('.workspace[aria-busy="false"]');
   assert.equal(await page.locator('#model-list button:visible').count(), 4);
   assert.match(await page.textContent('#model-message'), /automatically/);
   assert.equal(downloads.length, 5);
   await page.fill('#source', 'Good morning!');
   await waitForTranslation();
-  assert.deepEqual(downloads.slice(5), ['es_out.ttpack.gz']);
+  assert.deepEqual(downloads.slice(5), ['zh_out.ttpack.gz']);
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.click('#sample');
+  await page.click('#storage > summary');
+  await page.evaluate(async () => {
+    const blob = await (await fetch('/sample.wav')).blob();
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([blob], 'sample.wav', {type:'audio/wav'}));
+    document.dispatchEvent(new DragEvent('drop', {dataTransfer, cancelable: true}));
+  });
   await page.waitForSelector('#vtt:visible', { timeout: 60000 }).catch(async error => {
     console.error(await page.textContent('#status'));
     throw error;
   });
   assert.match(await page.inputValue('#source'), /local speech/i);
-  assert.match(await page.textContent('#output'), /dispositivo/i);
-  await page.waitForSelector('#open:enabled');
+  assert.match(await page.textContent('#output'), /[\p{Script=Han}]{4}/u);
+  await page.waitForSelector('.workspace[aria-busy="false"]');
   assert.match(await page.textContent('#other-list'), /TinyASR/);
-  if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-es-audio.png', fullPage: true});
+  if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-zh-audio.png', fullPage: true});
   await page.click('#to');
   await page.fill('#search', 'рус');
   await page.press('#search', 'Enter');
@@ -191,18 +198,19 @@ try {
     if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-' + width + '.png', fullPage: true});
   }
   await page.click('#from');
-  await page.fill('#search', 'es');
+  await page.fill('#search', 'zh');
   await page.press('#search', 'Enter');
-  assert.equal(await page.textContent('#from span'), 'Spanish');
+  assert.equal(await page.textContent('#from span'), 'Chinese');
   assert.equal(await page.textContent('#to span'), 'Russian');
-  await page.fill('#source', 'Buenos días.');
+  await page.fill('#source', '早上好。');
   assert(await page.isHidden('#srt'));
   await waitForTranslation();
   assert.match(await page.textContent('#output'), /добр/i);
   page.once('dialog', dialog => dialog.accept());
+  await page.click('#storage > summary');
   await page.click('#clear-models');
-  await page.waitForSelector('#open:enabled');
-  assert.equal(await page.textContent('#model-total'), '0.0 MiB saved');
+  await page.waitForSelector('.workspace[aria-busy="false"]');
+  assert.equal(await page.textContent('#model-total'), '');
   assert.equal(await page.locator('#storage button:visible').count(), 0);
   const live = await page.evaluate(async () => {
     const { Speech } = await import('/speech.js');

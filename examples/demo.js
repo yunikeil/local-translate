@@ -136,7 +136,6 @@ function reset(clearAudio = true) {
   subtitles = null;
   output.textContent = '';
   $('srt').hidden = $('vtt').hidden = true;
-  $('copy').disabled = true;
   status('');
 }
 
@@ -172,11 +171,6 @@ async function run(file) {
   setBusy(true, !file);
   try {
     if (file) {
-      if (file === 'sample') {
-        const response = await fetch('/sample.wav');
-        if (!response.ok) throw new Error('Cannot load example audio.');
-        file = await response.blob();
-      }
       status('Detecting audio language…');
       const { Speech } = await import('/speech.js');
       const detected = await Speech.detectLanguage(file, hasSpeech ? local : {});
@@ -211,7 +205,7 @@ async function run(file) {
       subtitles = cues;
       $('srt').hidden = $('vtt').hidden = false;
     }
-    status(from.value === to.value ? 'Same language selected. Original text shown.' : 'Translation ready');
+    status('');
   } catch (error) {
     if (current()) status(error.message, true);
   } finally {
@@ -225,28 +219,32 @@ source.oninput = event => {
   if (event.isComposing) reset();
   else schedule();
 };
-$('swap').onclick = () => {
-  const previous = from.value;
-  setLanguage(from, to.value);
-  setLanguage(to, previous);
-  const original = source.value, translated = output.textContent;
-  if (!translated) return schedule(0);
-  source.value = translated;
-  reset();
-  output.textContent = original;
-  $('copy').disabled = !original;
-};
-$('open').onclick = () => $('audio').click();
-$('audio').onchange = event => {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (file) run(file);
-};
-$('sample').onclick = () => run('sample');
-$('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText(output.textContent); status('Copied'); }
-  catch { status('Select and copy the translation manually.', true); }
-};
+// Audio stays available through drop or paste without adding file controls to the editor.
+function acceptAudio(event) {
+  const data = event.dataTransfer ?? event.clipboardData;
+  if (!data?.files.length) return;
+  event.preventDefault();
+  document.body.classList.remove('drop-target');
+  if (busy) return;
+  const file = data.files[0];
+  if (!file.type.startsWith('audio/') && !/\.(wav|mp3|ogg|m4a|flac|webm|opus)$/i.test(file.name)) {
+    status('Drop an audio file or paste text.', true);
+    return;
+  }
+  run(file);
+}
+document.addEventListener('dragover', event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = busy ? 'none' : 'copy';
+  if (!busy) document.body.classList.add('drop-target');
+});
+document.addEventListener('dragleave', event => {
+  if (!event.relatedTarget) document.body.classList.remove('drop-target');
+});
+document.addEventListener('drop', acceptAudio);
+document.addEventListener('paste', acceptAudio);
+
 for (const ext of ['srt', 'vtt']) {
   $(ext).onclick = () => {
     const link = document.createElement('a');
@@ -296,12 +294,11 @@ function renderModels() {
   const needed = current.filter(item => !item.cached);
   const saved = [...catalog.filter(item => item.cached), ...otherSaved];
   const others = saved.filter(item => !current.includes(item));
-  $('model-title').textContent = 'TinyTranslate · ' + a.toUpperCase() + ' → ' + b.toUpperCase();
   $('model-message').textContent = !current.length ? 'No model needed for the same language.'
     : needed.length ? totalSize(needed) + ' will load automatically when you translate.'
     : 'Ready offline';
   $('model-list').replaceChildren(...current.map(modelRow));
-  $('model-total').textContent = totalSize(saved) + ' saved';
+  $('model-total').textContent = saved.length ? totalSize(saved) + ' saved' : '';
   $('other-models').hidden = !others.length;
   $('other-list').replaceChildren(...others.map(modelRow));
   $('clear-models').hidden = !saved.length;
@@ -344,7 +341,7 @@ function setBusy(value, editable = false) {
     const input = el === source || el.closest('.languages, #picker');
     el.disabled = value && !(editable && input);
   }
-  $('copy').disabled = value || !output.textContent;
+  document.querySelector('.workspace').setAttribute('aria-busy', String(value));
 }
 
 async function finish() {
