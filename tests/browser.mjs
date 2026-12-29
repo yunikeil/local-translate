@@ -92,8 +92,8 @@ try {
   assert.match(await page.textContent('#model-list'), /TinyTranslate/);
   assert.match(await page.textContent('#speech-list'), /TinyASR/);
   assert.equal(await page.locator('#speech-list li:visible').count(), 4);
-  assert.equal(await page.locator('#open, #sample, #swap, #copy, footer').count(), 0);
-  assert.equal(await page.locator('button:visible').count(), 3);
+  assert.equal(await page.locator('#open, #sample, #copy, footer').count(), 0);
+  assert.equal(await page.locator('button:visible').count(), 4);
   assert(await page.isVisible('#model-list'));
   assert.equal(await page.locator('#storage details, #storage summary').count(), 0);
   assert.deepEqual(await page.locator('#model-list .model-state').allTextContents(), Array(5).fill('Not saved'));
@@ -101,6 +101,7 @@ try {
     getComputedStyle(document.getElementById(id)).boxShadow !== 'none')));
   assert.equal(await page.locator('#storage button:visible').count(), 0);
   assert.match(await page.textContent('#model-message'), /MiB.*automatically/);
+  const swap = page.getByRole('button', { name: 'Swap languages' });
   for (const width of [1200, 360, 320]) {
     await page.setViewportSize({ width, height: 800 });
     assert(await page.evaluate(() => {
@@ -114,6 +115,13 @@ try {
       const icon = await page.locator('#' + id + ' svg').boundingBox();
       assert(icon.x > label.x + label.width && icon.x + icon.width <= width);
     }
+    const middle = await swap.boundingBox();
+    const from = await page.locator('#from').boundingBox();
+    const to = await page.locator('#to').boundingBox();
+    const field = await page.locator('#output').boundingBox();
+    assert.equal(middle.x + middle.width / 2, width / 2);
+    assert(from.x + from.width <= middle.x && middle.x + middle.width <= to.x);
+    assert(to.y + to.height < field.y);
     const translationBox = await page.locator('#model-title').boundingBox();
     const speechBox = await page.locator('#speech-title').boundingBox();
     if (width > 780) {
@@ -125,6 +133,20 @@ try {
     }
     if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-home-' + width + '.png', fullPage: true});
   }
+  const example = await page.inputValue('#source');
+  const chinese = await page.textContent('#output');
+  await swap.click();
+  assert.equal(await page.textContent('#from span'), 'Chinese');
+  assert.equal(await page.textContent('#to span'), 'English');
+  assert.equal(await page.inputValue('#source'), chinese);
+  assert.equal(await page.textContent('#output'), example);
+  assert.equal(await page.getAttribute('#source', 'lang'), 'zh');
+  assert.equal(await page.getAttribute('#output', 'lang'), 'en');
+  assert.match(await page.textContent('#model-list'), /Chinese encoder/);
+  assert.match(await page.textContent('#model-list'), /English decoder/);
+  await swap.press('Enter');
+  assert.equal(await page.inputValue('#source'), example);
+  assert.equal(await page.textContent('#output'), chinese);
   assert.deepEqual(downloads, []);
   // Hold a real model response until a newer input has superseded the running request.
   let release;
@@ -212,6 +234,8 @@ try {
   await page.fill('#search', 'рус');
   await page.press('#search', 'Enter');
   assert.equal(await page.textContent('#to span'), 'Russian');
+  assert(await page.locator('#to').evaluate(el => el.matches(':focus-visible') && parseFloat(getComputedStyle(el).outlineOffset) < 0));
+  if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-focus.png', fullPage:true});
   await page.waitForSelector('#vtt:visible');
   assert.equal(await page.textContent('#output'), results.translation);
   for (const ext of ['srt', 'vtt']) {
@@ -224,6 +248,10 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-' + width + '.png', fullPage: true});
   }
+  await swap.click();
+  assert.equal(await page.inputValue('#source'), results.translation);
+  assert(await page.isHidden('#srt'));
+  await swap.click();
   await page.click('#from svg');
   assert(await page.isVisible('#picker'));
   await page.fill('#search', 'zh');
@@ -234,6 +262,11 @@ try {
   assert(await page.isHidden('#srt'));
   await waitForTranslation();
   assert.match(await page.textContent('#output'), /добр/i);
+  await page.fill('#source', 'Доброе утро!');
+  await swap.click();
+  await waitForTranslation();
+  assert.equal(await page.inputValue('#source'), 'Доброе утро!');
+  assert.match(await page.textContent('#output'), /[\p{Script=Han}]/u);
   page.once('dialog', dialog => dialog.accept());
   await page.click('#clear-models');
   await page.waitForSelector('.workspace[aria-busy="false"]');

@@ -14,7 +14,7 @@ npm run models:speech
 npm run demo
 ```
 
-Open [the demo](http://127.0.0.1:4174/) and type or paste text on the left. Translation starts automatically after a 300 ms pause. Selecting a language updates the translation immediately. The default languages are English and Chinese.
+Open [the demo](http://127.0.0.1:4174/) and type or paste text on the left. Translation starts automatically after a 300 ms pause. Selecting a language updates the translation immediately. The default languages are English and Chinese. Click the arrows between the languages to swap them along with the source text and translation. If the translation is still pending, the input stays in place and translates in the new direction.
 
 Click the microphone in the left field and allow browser access on localhost or HTTPS. Speak in the selected source language. Recognized speech replaces the example or existing input, and each completed phrase is translated automatically. Click the stop icon to finish.
 

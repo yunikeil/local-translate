@@ -55,27 +55,37 @@ svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; s
 }
 h1 { font-size: clamp(26px, 7vw, 32px); font-weight: 600; letter-spacing: -.035em; line-height: 1.2; }
 .translation { margin-top: 24px; }
-.languages, .texts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.languages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  align-items: center;
+  margin-bottom: 6px;
+}
+.languages button {
+  min-height: 44px;
+  border-radius: 8px;
+  outline-offset: -2px;
+}
+.languages button:enabled:hover, .languages button:focus-visible {
+  background: #f3f3f3;
+  text-decoration: none;
+}
+#swap { display: grid; place-items: center; }
+#swap svg { width: 22px; height: 22px; }
+.texts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .language {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   justify-self: start;
   padding-inline: 8px;
-  margin-left: -8px;
-  border-radius: 8px;
   min-width: 0;
-  min-height: 44px;
-  max-width: 100%;
   text-align: start;
   overflow-wrap: anywhere;
   font-weight: 570;
 }
 .language svg { width: 16px; height: 16px; }
-.language:enabled:hover, .language:focus-visible {
-  background: #f3f3f3;
-  text-decoration: none;
-}
+#from { margin-left: 10px; }
 #source-field, #output {
   width: 100%;
   min-width: 0;
@@ -201,7 +211,8 @@ h1 { font-size: clamp(26px, 7vw, 32px); font-weight: 600; letter-spacing: -.035e
 @media (max-width: 620px) {
   .workspace { padding-top: 7svh; font-size: 14px; }
   .translation { margin-top: 16px; }
-  .languages, .texts { gap: 14px; }
+  #from { margin-left: 4px; }
+  .texts { gap: 14px; }
   #source-field, #output { --inset: 12px; min-height: 128px; border-radius: 8px; }
   #source, #output { font-size: 16px; padding-top: 12px; }
   .models li { grid-template-columns: minmax(0, 1fr) 60px 64px 32px; min-height: 44px; }

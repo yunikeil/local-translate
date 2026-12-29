@@ -151,6 +151,20 @@ function schedule(delay = 300, clearAudio = true) {
   }, delay);
 }
 
+$('swap').onclick = () => {
+  const previous = from.value;
+  setLanguage(from, to.value);
+  setLanguage(to, previous);
+
+  // While a translation is pending, keep the user's input and translate in the new direction.
+  const translated = output.textContent;
+  if (!translated) return schedule(0);
+  reset();
+  output.textContent = source.value;
+  source.value = translated;
+  source.scrollTop = output.scrollTop = 0;
+};
+
 function getTranslator() {
   return engine ??= new Translator({
     ...options,
