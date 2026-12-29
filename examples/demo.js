@@ -169,7 +169,7 @@ function getTranslator() {
   return engine ??= new Translator({
     ...options,
     onModel: ({ cached }) => {
-      if (!recording && !cached && activeRevision === revision) status('Loading translation models…');
+      if (!recording && !transcript && !cached && activeRevision === revision) status('Loading translation models…');
     },
     onProgress: ({ file, loaded, total }) => {
       const row = $('model-list').querySelector('[data-file="' + file + '"]');
@@ -200,7 +200,7 @@ async function run(file) {
       source.value = result.text;
       setBusy(true, true);
     }
-    status('Translating…');
+    status(transcript ? '' : 'Translating…');
     const translator = getTranslator();
     const translated = transcript
       ? await translator.translateSpeech(transcript, to.value)
@@ -208,7 +208,6 @@ async function run(file) {
     if (!current()) return;
     output.textContent = translated;
     if (transcript) {
-      status('Translating subtitles…');
       const cues = await translateSubtitles({
         translate(text, pair) {
           if (!current()) throw new DOMException('Transcript changed', 'AbortError');
@@ -251,7 +250,7 @@ async function stopMic(error) {
   try {
     if (error) throw error;
     if (speech.state === 'listening') {
-      status('Finishing transcription…');
+      status('');
       const result = await speech.stop();
       if (recording !== speech) return;
       if (!result.text.trim()) throw new Error('No speech detected.');
@@ -285,7 +284,7 @@ mic.onclick = async () => {
     if (!receivedText) {
       reset();
       receivedText = true;
-      status('Listening…');
+      if (speech.state === 'listening') status('Listening…');
     }
     source.value = text;
     source.scrollTop = source.scrollHeight;

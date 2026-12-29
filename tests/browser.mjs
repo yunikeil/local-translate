@@ -286,8 +286,21 @@ try {
       throw error;
     });
   if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-recording.png', fullPage:true});
+  await page.evaluate(() => {
+    const status = document.getElementById('status');
+    window.stopMessages = [];
+    new MutationObserver(() => {
+      if (status.textContent) window.stopMessages.push(status.textContent);
+    }).observe(status, {childList: true});
+  });
+  assert(await stop.evaluate(button => {
+    const icon = getComputedStyle(button, '::after');
+    return icon.backgroundColor === getComputedStyle(button).color && parseFloat(icon.width) <= 12
+      && icon.height === icon.width && button.offsetWidth >= 44 && button.offsetHeight >= 44;
+  }));
   await stop.click();
   await page.waitForSelector('.workspace[aria-busy="false"]');
+  assert.deepEqual(await page.evaluate(() => window.stopMessages), []);
   assert.equal(await mic.getAttribute('aria-pressed'), 'false');
   assert(await page.isEditable('#source'));
   assert(await page.isVisible('#vtt'));
