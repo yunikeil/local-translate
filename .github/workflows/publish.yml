@@ -1,0 +1,50 @@
+name: Publish to npm
+on:
+  release:
+    types: [published]
+  workflow_dispatch: # Dry run only
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    uses: ./.github/workflows/test.yml
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+      - name: Check package name and release version
+        run: |
+          tar -xOf *.tgz package/package.json > package.json
+          node <<'NODE'
+          const { name, version } = require('./package.json');
+          if (name !== '@localruntime/translate' || !/^\d+\.\d+\.\d+$/.test(version))
+            throw new Error(`Unexpected package: ${name}@${version}`);
+          if (process.env.GITHUB_EVENT_NAME === 'release' && process.env.GITHUB_REF_NAME !== 'v' + version)
+            throw new Error(`Expected release tag v${version}, got ${process.env.GITHUB_REF_NAME}`);
+          NODE
+      # A manual preview can target a version that is already on npm.
+      - name: Preview package offline
+        if: github.event_name == 'workflow_dispatch'
+        run: npm publish *.tgz --access public --ignore-scripts --dry-run --offline --cache "$RUNNER_TEMP/npm-preview"
+      - name: Check release against npm
+        if: github.event_name == 'release' && github.event.release.prerelease == false
+        run: npm publish *.tgz --access public --ignore-scripts --dry-run
+      - name: Publish stable release
+        if: github.event_name == 'release' && github.event.release.prerelease == false
+        run: npm publish *.tgz --access public --ignore-scripts
