@@ -3,51 +3,90 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Local Translate</title>
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Translate text or audio directly in your browser.">
+  <title>Local Translate Demo</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/demo.js"></script>
+  <link rel="preload" href="./inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main>
-    <header>
-      <svg viewBox="0 0 42 42" width="42" height="42" aria-hidden="true">
-        <rect width="42" height="42" rx="12" fill="#215447"/>
-        <path d="M10 16h21l-5-5m6 15H11l5 5" fill="none" stroke="#e0ffab" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <h1>Local Translate</h1>
-    </header>
-    <p class="intro">Translate text or audio in your browser. Your files stay on this device.</p>
-    <section aria-label="Translation">
+  <main class="workspace">
+    <h1>Local Translate Demo</h1>
+    <section class="translation" aria-label="Translation">
       <div class="languages">
-        <select id="from" aria-label="Source language"></select>
-        <button id="swap" title="Swap languages" aria-label="Swap languages">⇄</button>
-        <select id="to" aria-label="Target language"></select>
+        <button id="from" class="language" value="en" aria-label="Source language: English" popovertarget="picker">
+          <span>English</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </button>
+        <button id="swap" title="Swap languages" aria-label="Swap languages">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-5-5m5 13H3l5 5"/></svg>
+        </button>
+        <button id="to" class="language" value="es" aria-label="Target language: Spanish" popovertarget="picker">
+          <span>Spanish</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </button>
       </div>
-      <div class="panels">
-        <div class="panel">
-          <textarea id="source" aria-label="Source text" dir="auto" placeholder="Type or paste text…" spellcheck="false">Good morning! How are you today?</textarea>
-          <div class="actions">
-            <button id="open">Open audio</button>
-            <input id="audio" type="file" accept="audio/*" hidden>
-            <button id="sample">Try sample</button>
-          </div>
+      <div class="texts">
+        <textarea id="source" lang="en" aria-label="Source text" dir="auto" placeholder="Type or paste text…" spellcheck="false" rows="3" autocomplete="off">Good morning! How are you today?</textarea>
+        <div id="output" lang="es" dir="auto" aria-label="Translation" aria-live="polite" tabindex="0">¡Buenos días! ¿Cómo estás hoy?</div>
+      </div>
+      <div class="controls">
+        <div class="actions">
+          <button id="translate" disabled>Translate</button>
+          <button id="open" title="Detect the language and translate an audio file" disabled>Open file</button>
+          <button id="sample" aria-label="Try the built-in English sample" disabled>Try sample</button>
+          <input id="audio" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm,.opus" hidden>
         </div>
-        <div class="panel result">
-          <div id="output" dir="auto" aria-label="Translation" aria-live="polite"></div>
-          <div class="actions">
-            <button id="copy" disabled>Copy</button>
-            <button id="srt" hidden>Save SRT</button>
-            <button id="vtt" hidden>Save VTT</button>
-          </div>
+        <div class="exports">
+          <button id="copy">Copy text</button>
+          <button id="srt" hidden aria-label="Download SRT captions">SRT ↓</button>
+          <button id="vtt" hidden aria-label="Download VTT captions">VTT ↓</button>
         </div>
       </div>
+      <p role="status" id="status"></p>
     </section>
-    <footer>
-      <div role="status" id="status">Loading…</div>
-      <button id="translate" disabled>Translate</button>
-    </footer>
-    <p class="note">Audio language is detected automatically. New languages may need a model download.</p>
+    <div id="picker" popover role="dialog" aria-label="Choose language">
+      <div class="panel-top">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="search" type="text" role="combobox" aria-controls="choices" aria-expanded="true"
+          aria-autocomplete="list" aria-label="Search languages" placeholder="Search languages"
+          autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+        <button popovertarget="picker" popovertargetaction="hide" aria-label="Close languages">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+      <div id="choices" role="listbox" aria-label="Languages"></div>
+      <p id="no-match" role="status" hidden>No languages found</p>
+    </div>
+
+    <section id="storage" aria-labelledby="model-title">
+      <div class="summary">
+        <h2 id="model-title">Downloaded models</h2>
+        <span id="model-total" role="status"></span>
+      </div>
+      <ul id="model-list"></ul>
+      <button id="clear-models" hidden>Delete all</button>
+      <template id="model-row">
+        <li>
+          <span class="model-name"></span>
+          <span class="model-size"></span>
+          <button type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
+            </svg>
+          </button>
+        </li>
+      </template>
+      <p id="model-message" hidden></p>
+    </section>
   </main>
+  <footer>
+    <nav aria-label="More">
+      <a href="https://yunikeil.github.io/local-speech/">Local Speech Demo</a>
+      <a href="./demo.js">Demo source</a>
+    </nav>
+  </footer>
+  <script type="module" src="./demo.js"></script>
 </body>
 </html>

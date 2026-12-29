@@ -4,6 +4,8 @@ import { once } from 'node:events';
 import { pathToFileURL } from 'node:url';
 
 const assets = new Map([
+  ['/inter-latin-wght-normal.woff2', ['examples/inter-latin-wght-normal.woff2', 'font/woff2']],
+  ['/inter-cyrillic-wght-normal.woff2', ['examples/inter-cyrillic-wght-normal.woff2', 'font/woff2']],
   ['/', ['examples/index.html', 'text/html; charset=utf-8']],
   ['/demo.js', ['examples/demo.js', 'text/javascript']],
   ['/style.css', ['examples/style.css', 'text/css']],

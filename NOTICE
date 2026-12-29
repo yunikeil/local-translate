@@ -7,3 +7,7 @@ The model packs at the same revision are downloaded separately.
 
 The demo audio sample comes from yunikeil/local-speech, revision b287bf9,
 under Apache License 2.0. https://github.com/yunikeil/local-speech
+
+The demo adapts interface styles and the language picker from yunikeil/local-speech,
+revision ecd0dff, under Apache License 2.0. The demo uses Inter under the
+SIL Open Font License 1.1 (examples/Inter-LICENSE.txt).

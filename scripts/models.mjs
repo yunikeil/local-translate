@@ -4,7 +4,7 @@ import { upstream, requireLanguage } from '../src/catalog.ts';
 import hashes from '../src/packs.json' with { type: 'json' };
 
 const args = process.argv.slice(2);
-const languages = new Set((args.length ? args : ['en', 'ru']).map(requireLanguage));
+const languages = new Set((args.length ? args : ['en', 'es', 'ru']).map(requireLanguage));
 const packs = ['core', ...Array.from(languages).flatMap(code => [code, code + '_in', code + '_out'])];
 await mkdir('models', { recursive: true });
 

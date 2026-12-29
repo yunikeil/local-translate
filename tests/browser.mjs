@@ -61,16 +61,54 @@ try {
   assert.equal(cached.events.length, 5);
   assert(cached.events.every(e => e.cached));
   await page.context().setOffline(false);
+  // Start the demo with a fresh translation cache after testing the SDK in this isolated context.
+  await page.evaluate(() => caches.delete('localruntime-translate-v1'));
   await page.goto(url);
+  await page.waitForSelector('#translate:enabled');
+  assert.equal(await page.title(), 'Local Translate Demo');
+  assert.equal(await page.textContent('#from span'), 'English');
+  assert.equal(await page.textContent('#to span'), 'Spanish');
+  assert.match(await page.textContent('#output'), /Buenos días/i);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1200, 360, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert(await page.evaluate(() => {
+      const left = document.querySelector('#source').getBoundingClientRect();
+      const right = document.querySelector('#output').getBoundingClientRect();
+      return left.right < right.left && left.top === right.top && document.documentElement.scrollWidth <= innerWidth;
+    }));
+    if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-home-' + width + '.png', fullPage: true});
+  }
+  await page.click('#swap');
+  assert.equal(await page.textContent('#from span'), 'Spanish');
+  assert.match(await page.inputValue('#source'), /Buenos días/i);
+  await page.click('#swap');
   await page.click('#translate');
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'Translation ready');
-  assert.match(await page.textContent('#output'), /утр/i);
+  console.log('Default translation:', await page.textContent('#output'));
+  assert.match(await page.textContent('#output'), /buenos días/i);
+  await page.waitForFunction(() => document.querySelector('#model-total').textContent === '5 files');
+  assert.equal(await page.locator('#model-list li').count(), 3);
+  assert.match(await page.textContent('#model-list'), /Spanish/);
+  if (process.env.PREVIEW) {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.screenshot({path: '../local-translate-en-es.png', fullPage: true});
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
   await page.click('#sample');
   await page.waitForSelector('#vtt:visible', { timeout: 60000 }).catch(async error => {
     console.error(await page.textContent('#status'));
     throw error;
   });
   assert.match(await page.inputValue('#source'), /local speech/i);
+  assert.match(await page.textContent('#output'), /dispositivo/i);
+  if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-es-audio.png', fullPage: true});
+  await page.click('#to');
+  await page.fill('#search', 'рус');
+  await page.press('#search', 'Enter');
+  assert.equal(await page.textContent('#to span'), 'Russian');
+  await page.click('#translate');
+  await page.waitForSelector('#vtt:visible');
   assert.equal(await page.textContent('#output'), results.translation);
   for (const ext of ['srt', 'vtt']) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#' + ext)]);
@@ -82,6 +120,11 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-' + width + '.png', fullPage: true});
   }
+  await page.click('#from');
+  await page.fill('#search', 'es');
+  await page.press('#search', 'Enter');
+  assert.equal(await page.textContent('#from span'), 'Spanish');
+  assert.equal(await page.textContent('#to span'), 'Russian');
   await page.fill('#source', 'Edited.');
   assert(await page.isHidden('#srt'));
   const live = await page.evaluate(async () => {

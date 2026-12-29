@@ -14,9 +14,9 @@ npm run models:speech
 npm run demo
 ```
 
-Open [the demo](http://127.0.0.1:4174/) and click **Try sample**. The demo detects English, transcribes a short recording and translates it into Russian. Save the translated cues as SRT or WebVTT. **Open audio** accepts your own file. Editing the transcript clears the timing data.
+Open [the demo](http://127.0.0.1:4174/) and click **Try sample**. The demo detects English, transcribes a short recording and translates it into Spanish. Save the translated cues as SRT or WebVTT. **Open file** accepts your own file. Editing the transcript clears the timing data.
 
-The two model commands are optional. They prepare English and Russian for offline use with the local server. Run `npm run models -- en es fr` to prepare more translation packs, then restart the server. Missing pairs use the hosted models. Speech models for other languages load separately via Local Speech.
+The two model commands are optional. They prepare English, Spanish and Russian translation packs and English and Russian speech recognition for offline use with the local server. Run `npm run models -- en es fr` to prepare more translation packs, then restart the server. Missing pairs use the hosted models. Speech models for other languages load separately via Local Speech.
 
 ## Install from a local checkout
 
