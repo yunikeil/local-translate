@@ -14,7 +14,11 @@ npm run models:speech
 npm run demo
 ```
 
-Open [the demo](http://127.0.0.1:4174/) and type or paste text on the left. Translation starts automatically after a 300 ms pause. Selecting a language updates the translation immediately. The default languages are English and Chinese. Drop or paste an audio file onto the page to transcribe it and translate into the selected language. After transcription, you can save the translated cues as SRT or WebVTT. Editing the transcript clears the timing data.
+Open [the demo](http://127.0.0.1:4174/) and type or paste text on the left. Translation starts automatically after a 300 ms pause. Selecting a language updates the translation immediately. The default languages are English and Chinese.
+
+Click the microphone in the left field and allow browser access on localhost or HTTPS. Speak in the selected source language. Recognized speech replaces the example or existing input, and each completed phrase is translated automatically. Click the stop icon to finish.
+
+Drop or paste an audio file onto the page to transcribe it and translate into the selected language. After transcription, you can save the translated cues as SRT or WebVTT. Editing the transcript clears the timing data.
 
 **Translation** and **Speech recognition** show model files, sizes and browser storage totals separately. The speech list previews the input language pack. Audio detection selects the actual pack when you drop or paste a file. Opening the page displays a pretranslated example without loading model weights. Changing a language with nonempty input starts a translation. Translation and speech recognition load missing files automatically when you use them. The trash buttons delete files from this browser. **Delete all** clears both kinds of cached models. Local server files stay on disk.
 

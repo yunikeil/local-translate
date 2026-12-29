@@ -65,15 +65,19 @@ h1 { font-size: clamp(26px, 7vw, 32px); font-weight: 600; letter-spacing: -.035e
   font-weight: 570;
 }
 .language:hover, .language:focus-visible { color: #555; }
-#source, #output {
+#source-field, #output {
   width: 100%;
   min-width: 0;
   min-height: 140px;
   max-height: 50svh;
-  padding: 16px 18px;
   border-radius: 10px;
   background: white;
   box-shadow: 0 1px 4px #00000012, 0 4px 16px #0000000c;
+  --inset: 18px;
+}
+#source-field { display: flex; flex-direction: column; }
+#source, #output {
+  padding: 16px var(--inset);
   font-size: clamp(1.05rem, 2.4vw, 1.3rem);
   line-height: 1.55;
   text-align: start;
@@ -82,9 +86,38 @@ h1 { font-size: clamp(26px, 7vw, 32px); font-weight: 600; letter-spacing: -.035e
   white-space: pre-wrap;
   scrollbar-width: thin;
 }
-#source { field-sizing: content; resize: none; }
+#source {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  field-sizing: content;
+  resize: none;
+  border-radius: inherit;
+  padding-bottom: 0;
+}
+#source:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+#mic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0 0 4px calc(var(--inset) - 11px);
+  border-radius: 50%;
+  outline-offset: -2px;
+}
+#mic svg { width: 22px; height: 22px; }
+#mic:enabled:hover { background: #f3f3f3; }
+#mic[aria-pressed=true] svg { display: none; }
+#mic[aria-pressed=true]::after {
+  content: "";
+  background: #c62828;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+}
 #source:focus, #output:focus { outline: none; }
-#source:focus-visible, #output:focus-visible, .drop-target #source {
+#source-field:has(#source:focus-visible), #output:focus-visible, .drop-target #source-field {
   box-shadow: 0 0 0 1px #0004, 0 4px 16px #00000014;
 }
 #source::placeholder, #output:empty::before { color: #777; opacity: 1; }
@@ -158,7 +191,8 @@ h1 { font-size: clamp(26px, 7vw, 32px); font-weight: 600; letter-spacing: -.035e
   .workspace { padding-top: 7svh; font-size: 14px; }
   .translation { margin-top: 16px; }
   .languages, .texts { gap: 14px; }
-  #source, #output { font-size: 16px; min-height: 128px; padding: 12px; border-radius: 8px; }
+  #source-field, #output { --inset: 12px; min-height: 128px; border-radius: 8px; }
+  #source, #output { font-size: 16px; padding-top: 12px; }
   .models li { grid-template-columns: minmax(0, 1fr) 60px 64px 32px; min-height: 44px; }
   .model-state, .model-size, .summary span, .model-groups p { font-size: 12px; }
   .models button { height: 40px; }

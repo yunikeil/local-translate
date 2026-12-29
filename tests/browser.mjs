@@ -93,11 +93,11 @@ try {
   assert.match(await page.textContent('#speech-list'), /TinyASR/);
   assert.equal(await page.locator('#speech-list li:visible').count(), 4);
   assert.equal(await page.locator('#open, #sample, #swap, #copy, footer').count(), 0);
-  assert.equal(await page.locator('button:visible').count(), 2);
+  assert.equal(await page.locator('button:visible').count(), 3);
   assert(await page.isVisible('#model-list'));
   assert.equal(await page.locator('#storage details, #storage summary').count(), 0);
   assert.deepEqual(await page.locator('#model-list .model-state').allTextContents(), Array(5).fill('Not saved'));
-  assert(await page.evaluate(() => ['source', 'output'].every(id =>
+  assert(await page.evaluate(() => ['source-field', 'output'].every(id =>
     getComputedStyle(document.getElementById(id)).boxShadow !== 'none')));
   assert.equal(await page.locator('#storage button:visible').count(), 0);
   assert.match(await page.textContent('#model-message'), /MiB.*automatically/);
@@ -106,7 +106,8 @@ try {
     assert(await page.evaluate(() => {
       const left = document.querySelector('#source').getBoundingClientRect();
       const right = document.querySelector('#output').getBoundingClientRect();
-      return left.right < right.left && left.top === right.top && document.documentElement.scrollWidth <= innerWidth;
+      const mic = document.querySelector('#mic').getBoundingClientRect();
+      return left.bottom <= mic.top && mic.bottom <= right.bottom && left.right < right.left && left.top === right.top && document.documentElement.scrollWidth <= innerWidth;
     }));
     const translationBox = await page.locator('#model-title').boundingBox();
     const speechBox = await page.locator('#speech-title').boundingBox();
@@ -232,6 +233,36 @@ try {
   assert.equal(await page.textContent('#model-total'), '');
   assert.equal(await page.textContent('#speech-total'), '');
   assert.equal(await page.locator('#storage button:visible').count(), 0);
+  await page.reload();
+  await page.waitForSelector('.workspace[aria-busy="false"]');
+  const mic = page.getByRole('button', { name: 'Start microphone' });
+  await mic.click();
+  const stop = page.getByRole('button', { name: 'Stop microphone' });
+  assert.equal(await stop.getAttribute('aria-pressed'), 'true');
+  await page.waitForFunction(() => /local speech|recording|device/i.test(document.querySelector('#source').value)
+    && /\p{Script=Han}/u.test(document.querySelector('#output').textContent), null, {timeout: 30000})
+    .catch(async error => {
+      console.error(await page.inputValue('#source'), await page.textContent('#output'), await page.textContent('#status'));
+      throw error;
+    });
+  if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-recording.png', fullPage:true});
+  await stop.click();
+  await page.waitForSelector('.workspace[aria-busy="false"]');
+  assert.equal(await mic.getAttribute('aria-pressed'), 'false');
+  assert(await page.isEditable('#source'));
+  assert(await page.isVisible('#vtt'));
+  assert.match(await page.textContent('#output'), /\p{Script=Han}/u);
+  const original = await page.inputValue('#source');
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied', 'NotAllowedError'); };
+  });
+  await mic.click();
+  await page.waitForSelector('.workspace[aria-busy="false"]');
+  assert.match(await page.textContent('#status'), /Allow microphone access/);
+  assert.equal(await page.inputValue('#source'), original);
+  assert(await page.isEditable('#source'));
+  assert(await page.isVisible('#vtt'));
+  await page.reload();
   const live = await page.evaluate(async () => {
     const { Speech } = await import('/speech.js');
     const { Translator } = await import('/translate.js');

@@ -1,7 +1,9 @@
 import { Translator, models, languages, languageForLocale, translateSubtitles } from '/translate.js';
+import { Speech, models as speechModels } from '/speech.js';
 
 const $ = id => document.getElementById(id);
 const source = $('source'), output = $('output'), from = $('from'), to = $('to');
+const mic = $('mic');
 const names = new Intl.DisplayNames(['en'], { type: 'language' });
 const picker = $('picker'), search = $('search'), choices = $('choices');
 let anchor = from;
@@ -120,7 +122,7 @@ const files = new Set(await (await fetch('/models.json')).json());
 const local = { modelBaseUrl: '/models/' };
 const hasSpeech = ['en-ru-uk.tzf.gz', 'tinylid.bin.gz', 'silero_vad.onnx.gz', 'tinypar.tpar.gz'].every(f => files.has(f));
 const options = { ...local, modelFiles: [...files] };
-let engine, transcript, subtitles, busy = false;
+let recording, engine, transcript, subtitles, busy = false;
 let catalog = [], hostedCopies = [], speechCatalog = [], speechCopies = [];
 let revision = 0, activeRevision = 0, timer, pending = false;
 
@@ -153,7 +155,7 @@ function getTranslator() {
   return engine ??= new Translator({
     ...options,
     onModel: ({ cached }) => {
-      if (!cached && activeRevision === revision) status('Loading translation models…');
+      if (!recording && !cached && activeRevision === revision) status('Loading translation models…');
     },
     onProgress: ({ file, loaded, total }) => {
       const row = $('model-list').querySelector('[data-file="' + file + '"]');
@@ -172,14 +174,12 @@ async function run(file) {
   try {
     if (file) {
       status('Detecting audio language…');
-      const { Speech } = await import('/speech.js');
       const detected = await Speech.detectLanguage(file, hasSpeech ? local : {});
       if (!detected) throw new Error('No speech detected.');
       const code = languageForLocale(detected.language);
       if (!code) throw new Error('Unsupported language: ' + detected.language);
       status('Transcribing ' + names.of(code) + '…');
-      const useLocal = hasSpeech && ['en', 'ru', 'uk'].includes(code);
-      const result = await Speech.transcribe(file, { ...(useLocal ? local : {}), language: detected.language });
+      const result = await Speech.transcribe(file, speechOptions(detected.language));
       if (!result.text.trim()) throw new Error('No speech detected.');
       transcript = result;
       setLanguage(from, code);
@@ -212,6 +212,98 @@ async function run(file) {
     await finish();
   }
 }
+
+function speechOptions(language) {
+  const useLocal = hasSpeech && ['en', 'ru', 'uk'].includes(languageForLocale(language));
+  return { ...(useLocal ? local : {}), language };
+}
+
+function micState(active) {
+  mic.title = active ? 'Stop microphone' : 'Start microphone';
+  mic.setAttribute('aria-label', mic.title);
+  mic.setAttribute('aria-pressed', String(active));
+}
+
+function releaseMic() {
+  recording.dispose();
+  recording = undefined;
+  micState(false);
+}
+
+async function stopMic(error) {
+  const speech = recording;
+  if (!speech) return;
+  mic.disabled = true;
+  try {
+    if (error) throw error;
+    if (speech.state === 'listening') {
+      status('Finishing transcription…');
+      const result = await speech.stop();
+      if (recording !== speech) return;
+      if (!result.text.trim()) throw new Error('No speech detected.');
+      releaseMic();
+      reset();
+      transcript = result;
+      source.value = result.text;
+      setBusy(false);
+      return run();
+    }
+    status('');
+  } catch (reason) {
+    if (recording !== speech) return;
+    status(reason.code === 'PERMISSION' ? 'Allow microphone access in your browser to use voice input.' : reason.message, true);
+  }
+  releaseMic();
+  await finish();
+}
+
+mic.onclick = async () => {
+  if (recording) return stopMic();
+  const language = speechCatalog.flatMap(pack => pack.languages).find(tag => languageForLocale(tag) === from.value);
+  if (!language) return status('Voice input is unavailable for ' + names.of(from.value) + '.', true);
+  const speech = recording = new Speech(speechOptions(language));
+  micState(true);
+  setBusy(true);
+  status('Starting microphone…');
+  let confirmed = '', receivedText = false;
+  function showText(text) {
+    if (!text.trim()) return;
+    if (!receivedText) {
+      reset();
+      receivedText = true;
+      status('Listening…');
+    }
+    source.value = text;
+    source.scrollTop = source.scrollHeight;
+  }
+  speech.on('partial', segment => showText(confirmed + segment.text));
+  speech.on('result', async segment => {
+    if (!segment.text.trim()) return;
+    confirmed += segment.text.trim() + ' ';
+    showText(confirmed.trimEnd());
+    try {
+      const translation = await getTranslator().translateSpeech(segment, to.value);
+      if (recording === speech) output.textContent += (output.textContent ? ' ' : '') + translation;
+    } catch (error) {
+      if (recording === speech) status(error.message, true);
+    }
+  });
+  speech.on('error', error => {
+    if (recording === speech) stopMic(error);
+  });
+  try {
+    await speech.start();
+    if (recording === speech) status('Listening…');
+  } catch (error) {
+    if (recording === speech) await stopMic(error);
+  }
+};
+window.addEventListener('pagehide', () => {
+  if (!recording) return;
+  releaseMic();
+  setBusy(false);
+  status('');
+});
 
 source.oncompositionstart = () => reset();
 source.oncompositionend = () => schedule();
@@ -312,7 +404,6 @@ function renderModels() {
 
 async function updateModels() {
   const list = async (api, config) => (await api.list(config)).map(item => ({ ...item, api, config }));
-  const { models: speechModels } = await import('/speech.js');
   const [selected, hosted, localAudio, hostedAudio] = await Promise.all([
     list(models, options), list(models, {}), list(speechModels, local), list(speechModels, {})
   ]);
@@ -350,7 +441,7 @@ function setBusy(value, editable = false) {
   busy = value;
   for (const el of document.querySelectorAll('button,textarea')) {
     const input = el === source || el.closest('.languages, #picker');
-    el.disabled = value && !(editable && input);
+    el.disabled = value && !(editable && input) && !(el === mic && recording);
   }
   document.querySelector('.workspace').setAttribute('aria-busy', String(value));
 }

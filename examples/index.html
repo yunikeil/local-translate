@@ -23,7 +23,15 @@
         </button>
       </div>
       <div class="texts">
-        <textarea id="source" lang="en" aria-label="Source text" dir="auto" placeholder="Type or paste text to translate…" spellcheck="false" rows="3" autocomplete="off">Good morning! How are you today?</textarea>
+        <div id="source-field">
+          <textarea id="source" lang="en" aria-label="Source text" dir="auto" placeholder="Type or paste text to translate…" spellcheck="false" rows="3" autocomplete="off">Good morning! How are you today?</textarea>
+          <button id="mic" type="button" aria-label="Start microphone" title="Start microphone" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="2" width="6" height="13" rx="3"/>
+              <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>
+            </svg>
+          </button>
+        </div>
         <div id="output" lang="zh" dir="auto" aria-label="Translation" aria-live="polite" tabindex="0">早上好！你今天过得怎么样？</div>
       </div>
       <div class="exports">
@@ -61,7 +69,7 @@
             <h2 id="speech-title">Speech recognition</h2>
             <span id="speech-total"></span>
           </div>
-          <p>Models load when you drop or paste audio.</p>
+          <p>Models load when you speak or import audio.</p>
           <ul id="speech-list" class="models"></ul>
         </section>
       </div>
