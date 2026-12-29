@@ -87,10 +87,18 @@ try {
   assert.match(await page.textContent('#output'), /早上好/);
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('#model-list li').count(), 5);
-  assert.equal(await page.textContent('#model-title'), 'TinyTranslate');
+  assert.equal(await page.textContent('#model-title'), 'Translation');
+  assert.equal(await page.textContent('#speech-title'), 'Speech recognition');
+  assert.match(await page.textContent('#model-list'), /TinyTranslate/);
+  assert.match(await page.textContent('#speech-list'), /TinyASR/);
+  assert.equal(await page.locator('#speech-list li:visible').count(), 4);
   assert.equal(await page.locator('#open, #sample, #swap, #copy, footer').count(), 0);
   assert.equal(await page.locator('button:visible').count(), 2);
-  assert.equal(await page.isVisible('#model-list'), false);
+  assert(await page.isVisible('#model-list'));
+  assert.equal(await page.locator('#storage details, #storage summary').count(), 0);
+  assert.deepEqual(await page.locator('#model-list .model-state').allTextContents(), Array(5).fill('Not saved'));
+  assert(await page.evaluate(() => ['source', 'output'].every(id =>
+    getComputedStyle(document.getElementById(id)).boxShadow !== 'none')));
   assert.equal(await page.locator('#storage button:visible').count(), 0);
   assert.match(await page.textContent('#model-message'), /MiB.*automatically/);
   for (const width of [1200, 360, 320]) {
@@ -100,6 +108,15 @@ try {
       const right = document.querySelector('#output').getBoundingClientRect();
       return left.right < right.left && left.top === right.top && document.documentElement.scrollWidth <= innerWidth;
     }));
+    const translationBox = await page.locator('#model-title').boundingBox();
+    const speechBox = await page.locator('#speech-title').boundingBox();
+    if (width > 780) {
+      assert.equal(translationBox.y, speechBox.y);
+      assert(translationBox.x < speechBox.x);
+    } else {
+      assert.equal(translationBox.x, speechBox.x);
+      assert(translationBox.y < speechBox.y);
+    }
     if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-home-' + width + '.png', fullPage: true});
   }
   assert.deepEqual(downloads, []);
@@ -133,7 +150,6 @@ try {
   console.log('Default translation:', await page.textContent('#output'));
   assert.match(await page.textContent('#output'), /早上好/);
   await page.waitForFunction(() => document.querySelector('#model-message').textContent === 'Ready offline');
-  await page.click('#storage > summary');
   assert.equal(await page.locator('#model-list button:visible').count(), 5);
   assert.equal(downloads.length, 5);
   assert.deepEqual(downloads.slice().sort(), ['core','en','en_in','zh','zh_out'].map(key => key + '.ttpack.gz').sort());
@@ -154,18 +170,18 @@ try {
   await page.waitForTimeout(350);
   assert.equal(await page.textContent('#output'), '');
   assert.equal(downloads.length, 5);
-  if (!await page.isVisible('#model-list')) await page.click('#storage > summary');
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', {name: 'Delete Chinese decoder'}).click();
   await page.waitForSelector('.workspace[aria-busy="false"]');
   assert.equal(await page.locator('#model-list button:visible').count(), 4);
+  assert.equal(await page.locator('[data-file="zh_out.ttpack.gz"] .model-state').textContent(), 'Not saved');
+  if (process.env.PREVIEW) await page.screenshot({path:'../local-translate-mixed.png', fullPage:true});
   assert.match(await page.textContent('#model-message'), /automatically/);
   assert.equal(downloads.length, 5);
   await page.fill('#source', 'Good morning!');
   await waitForTranslation();
   assert.deepEqual(downloads.slice(5), ['zh_out.ttpack.gz']);
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.click('#storage > summary');
   await page.evaluate(async () => {
     const blob = await (await fetch('/sample.wav')).blob();
     const dataTransfer = new DataTransfer();
@@ -179,7 +195,11 @@ try {
   assert.match(await page.inputValue('#source'), /local speech/i);
   assert.match(await page.textContent('#output'), /[\p{Script=Han}]{4}/u);
   await page.waitForSelector('.workspace[aria-busy="false"]');
-  assert.match(await page.textContent('#other-list'), /TinyASR/);
+  assert(await page.locator('#speech-list li').filter({ hasText: 'TinyASR' }).isVisible());
+  assert.equal(await page.locator('#model-list button:visible').count(), 5);
+  assert.equal(await page.locator('#speech-list button:visible').count(), 4);
+  assert.match(await page.textContent('#speech-total'), /MiB saved/);
+  assert.doesNotMatch(await page.textContent('#model-list'), /TinyASR/);
   if (process.env.PREVIEW) await page.screenshot({path: '../local-translate-zh-audio.png', fullPage: true});
   await page.click('#to');
   await page.fill('#search', 'рус');
@@ -207,10 +227,10 @@ try {
   await waitForTranslation();
   assert.match(await page.textContent('#output'), /добр/i);
   page.once('dialog', dialog => dialog.accept());
-  await page.click('#storage > summary');
   await page.click('#clear-models');
   await page.waitForSelector('.workspace[aria-busy="false"]');
   assert.equal(await page.textContent('#model-total'), '');
+  assert.equal(await page.textContent('#speech-total'), '');
   assert.equal(await page.locator('#storage button:visible').count(), 0);
   const live = await page.evaluate(async () => {
     const { Speech } = await import('/speech.js');

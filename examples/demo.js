@@ -121,7 +121,7 @@ const local = { modelBaseUrl: '/models/' };
 const hasSpeech = ['en-ru-uk.tzf.gz', 'tinylid.bin.gz', 'silero_vad.onnx.gz', 'tinypar.tpar.gz'].every(f => files.has(f));
 const options = { ...local, modelFiles: [...files] };
 let engine, transcript, subtitles, busy = false;
-let catalog = [], otherSaved = [];
+let catalog = [], hostedCopies = [], speechCatalog = [], speechCopies = [];
 let revision = 0, activeRevision = 0, timer, pending = false;
 
 function status(message, error = false) {
@@ -264,7 +264,7 @@ function modelName(item) {
     const labels = { 'silero-vad': 'Silero VAD', tinylid: 'TinyLID', tinypar: 'TinyPar' };
     return labels[item.id] ?? 'TinyASR · ' + item.id.toUpperCase();
   }
-  if (item.file === 'core.ttpack.gz') return 'Shared core';
+  if (item.file === 'core.ttpack.gz') return 'TinyTranslate core';
   const [code, role] = item.file.split(/[_.]/);
   const component = { in: 'encoder', out: 'decoder' }[role] ?? 'vocabulary';
   return names.of(code) + ' ' + component;
@@ -276,7 +276,7 @@ function modelRow(item) {
   row.title = item.file;
   row.querySelector('.model-name').textContent = modelName(item);
   row.querySelector('.model-size').textContent = formatSize(item.size);
-  row.querySelector('.model-state').textContent = item.cached ? 'Saved' : 'On demand';
+  row.querySelector('.model-state').textContent = item.cached ? 'Saved' : 'Not saved';
   const button = row.querySelector('button');
   button.hidden = !item.cached;
   button.disabled = busy;
@@ -292,29 +292,40 @@ function renderModels() {
   const current = a === b ? [] : ['core', a, a + '_in', b, b + '_out'].map(name =>
     catalog.find(item => item.file === name + '.ttpack.gz'));
   const needed = current.filter(item => !item.cached);
-  const saved = [...catalog.filter(item => item.cached), ...otherSaved];
-  const others = saved.filter(item => !current.includes(item));
+  const translations = [...new Set([...current, ...catalog.filter(item => item.cached), ...hostedCopies])];
+  // Detection chooses the actual language on audio import. Preview the selected input pack.
+  const speechPack = speechCatalog.find(item => item.languages.some(tag => languageForLocale(tag) === a));
+  const speech = [...speechCatalog.filter(item => !item.languages.length || item === speechPack || item.cached), ...speechCopies];
   $('model-message').textContent = !current.length ? 'No model needed for the same language.'
-    : needed.length ? totalSize(needed) + ' will load automatically when you translate.'
+    : needed.length ? totalSize(needed) + ' will download automatically.'
     : 'Ready offline';
-  $('model-list').replaceChildren(...current.map(modelRow));
-  $('model-total').textContent = saved.length ? totalSize(saved) + ' saved' : '';
-  $('other-models').hidden = !others.length;
-  $('other-list').replaceChildren(...others.map(modelRow));
+  const saved = [];
+  for (const [prefix, items] of [['model', translations], ['speech', speech]]) {
+    const cached = items.filter(item => item.cached);
+    saved.push(...cached);
+    $(prefix + '-list').replaceChildren(...items.map(modelRow));
+    $(prefix + '-total').textContent = cached.length ? totalSize(cached) + ' saved' : '';
+  }
   $('clear-models').hidden = !saved.length;
   $('clear-models').onclick = () => removeModels(saved);
 }
 
 async function updateModels() {
   const list = async (api, config) => (await api.list(config)).map(item => ({ ...item, api, config }));
-  catalog = await list(models, options);
-  // A file now served locally can still have an older copy from the hosted URL.
-  otherSaved = (await list(models, {})).filter(item => item.cached && files.has(item.file));
-  if (await globalThis.caches?.has('local-speech-models-v1').catch(() => false)) {
-    const { models: speechModels } = await import('/speech.js');
-    for (const config of [local, {}]) {
-      otherSaved.push(...(await list(speechModels, config)).filter(item => item.cached));
-    }
+  const { models: speechModels } = await import('/speech.js');
+  const [selected, hosted, localAudio, hostedAudio] = await Promise.all([
+    list(models, options), list(models, {}), list(speechModels, local), list(speechModels, {})
+  ]);
+  catalog = selected;
+  hostedCopies = hosted.filter(item => item.cached && files.has(item.file));
+  // Local Speech reads the support files from the same directory as the language pack.
+  speechCatalog = [];
+  speechCopies = [];
+  const localByFile = new Map(localAudio.map(item => [item.file, item]));
+  for (const remote of hostedAudio) {
+    const here = localByFile.get(remote.file);
+    if (here.cached && remote.cached) speechCopies.push(remote);
+    speechCatalog.push(here.cached || (!remote.cached && hasSpeech && files.has(remote.file)) ? here : remote);
   }
   renderModels();
 }

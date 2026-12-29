@@ -46,17 +46,25 @@
       <p id="no-match" role="status" hidden>No languages found</p>
     </div>
 
-    <details id="storage">
-      <summary class="summary">
-        <span id="model-title">TinyTranslate</span>
-        <span id="model-total"></span>
-      </summary>
-      <p id="model-message"></p>
-      <ul id="model-list" class="models"></ul>
-      <details id="other-models" hidden>
-        <summary>Other saved models</summary>
-        <ul id="other-list" class="models"></ul>
-      </details>
+    <section id="storage" aria-label="Models">
+      <div class="model-groups">
+        <section aria-labelledby="model-title">
+          <div class="summary">
+            <h2 id="model-title">Translation</h2>
+            <span id="model-total"></span>
+          </div>
+          <p id="model-message"></p>
+          <ul id="model-list" class="models"></ul>
+        </section>
+        <section aria-labelledby="speech-title">
+          <div class="summary">
+            <h2 id="speech-title">Speech recognition</h2>
+            <span id="speech-total"></span>
+          </div>
+          <p>Models load when you drop or paste audio.</p>
+          <ul id="speech-list" class="models"></ul>
+        </section>
+      </div>
       <button id="clear-models" hidden>Delete all</button>
       <template id="model-row">
         <li>
@@ -70,7 +78,7 @@
           </button>
         </li>
       </template>
-    </details>
+    </section>
   </main>
   <script type="module" src="./demo.js"></script>
 </body>
