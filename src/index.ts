@@ -61,8 +61,13 @@ export class Translator {
   }
 
   /** Accept a Local Speech file transcript or final live result. */
-  translateSpeech(segment: SpeechSegment, to: string): Promise<string> {
-    return this.translate(segment.text, { from: segment.language, to });
+  async translateSpeech({ text, language }: SpeechSegment, to: string): Promise<string> {
+    if (language === 'auto' && typeof text === 'string' && !text.trim()) {
+      if (this.disposed) throw new Error('Translator is disposed');
+      requireLanguage(to);
+      return text;
+    }
+    return this.translate(text, { from: language, to });
   }
 
   /** Preload models for later use without sending text to the engine. */

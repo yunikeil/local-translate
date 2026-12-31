@@ -4,6 +4,12 @@
 
 Local Translate bundles the Web Worker and WebAssembly engine into one ES module. Use a modern browser on HTTPS or localhost with Web Workers, WebAssembly, Web Crypto and DecompressionStream.
 
+## How it works
+
+Choose the source and target languages for text. A Web Worker loads the shared TinyTranslate core and the [files for your language pair](languages.md). The encoder reads the source text and the decoder generates the translation. The browser caches verified files and reuses them across pairs.
+
+For audio, Local Speech first turns speech into text and word timings. Pass the transcript to `translateSpeech()` to translate the full text or to `translateSubtitles()` to translate each caption and keep its time range. A silent recording produces an empty translation and no subtitle cues. No translation models are needed for silence.
+
 ## Install from a local checkout
 
 From the repository root, build a package with Node.js 24.
@@ -16,14 +22,14 @@ npm pack
 In your application, install the resulting archive. Adjust the path and version to match the file printed by `npm pack`.
 
 ```sh
-npm install /path/to/localruntime-translate-0.1.0.tgz
+npm install /path/to/localruntime-translate-0.1.1.tgz
 ```
 
 ## Text
 
 Specify the source language (`from`) and target language (`to`). The optional `beam` setting accepts 1, 2 or 4. The default is 4. Use 1 for faster decoding.
 
-`languages` lists the 82 supported base language codes. `languageForLocale(tag)` maps speech labels such as `zh-Hant`, `sr_latn` and `no-Bokmål` to a base code or returns `undefined`. If both codes resolve to the same language, the translator returns the original text.
+`languages` lists the [82 supported base language codes](languages.md#language-codes). `languageForLocale(tag)` maps speech labels such as `zh-Hant`, `sr_latn` and `no-Bokmål` to a base code or returns `undefined`. If both codes resolve to the same language, the translator returns the original text.
 
 ```ts
 import { Translator } from '@localruntime/translate';
@@ -105,7 +111,7 @@ Translation runs on a single worker. On slower devices, captions can lag behind 
 
 ## Models and cache
 
-The first English-to-Russian translation downloads about 45 MiB of compressed data. Each language pair uses a shared core, two vocabularies, a source encoder and a target decoder. The browser reuses verified files when Cache Storage is available. Browsers can evict cached files.
+The first English-to-Russian translation downloads 44.5 MiB of compressed data. Each language pair uses a shared core, two vocabularies, a source encoder and a target decoder. The browser reuses verified files when Cache Storage is available. Browsers can evict cached files.
 
 ```ts
 import { models, Translator } from '@localruntime/translate';

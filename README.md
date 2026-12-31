@@ -1,8 +1,8 @@
 # Local Translate
 
-Translate text between 82 languages in your browser. Use [Local Speech](https://github.com/yunikeil/local-speech) to translate speech and export timed subtitles.
+Translate text between **82 languages** in your browser. Add [Local Speech](https://github.com/yunikeil/local-speech) for voice input in **73 languages** and timed subtitles.
 
-[Live demo](https://yunikeil.github.io/local-translate/) · [npm](https://www.npmjs.com/package/@localruntime/translate) · [API reference](https://github.com/yunikeil/local-translate/blob/main/docs/api.md) · [Audio and subtitles](https://github.com/yunikeil/local-translate/blob/main/docs/api.md#audio-and-timed-subtitles) · [Live captions](https://github.com/yunikeil/local-translate/blob/main/docs/api.md#live-captions)
+[Live demo](https://yunikeil.github.io/local-translate/) · [npm](https://www.npmjs.com/package/@localruntime/translate) · [Languages and sizes](https://github.com/yunikeil/local-translate/blob/main/docs/languages.md) · [API reference](https://github.com/yunikeil/local-translate/blob/main/docs/api.md) · [Audio and subtitles](https://github.com/yunikeil/local-translate/blob/main/docs/api.md#audio-and-timed-subtitles) · [Live captions](https://github.com/yunikeil/local-translate/blob/main/docs/api.md#live-captions)
 
 <a href="https://yunikeil.github.io/local-translate/"><img src="https://raw.githubusercontent.com/yunikeil/local-translate/main/docs/demo.gif" width="100%" alt="Translate an English question into Chinese and Russian, then swap the languages"></a>
 
@@ -12,7 +12,7 @@ Translate text between 82 languages in your browser. Use [Local Speech](https://
 npm install @localruntime/translate
 ```
 
-Works with JavaScript and TypeScript. No runtime npm dependencies. Text and audio stay on your device. The browser downloads and caches models on first use.
+Works with JavaScript and TypeScript. No runtime npm dependencies. [Translation runs locally](https://github.com/yunikeil/local-translate/blob/main/docs/api.md#how-it-works) in a Web Worker. The browser downloads and caches models on first use (44.5 MiB for English → Russian). Text and audio stay on your device.
 
 ## Translate text
 
