@@ -54,6 +54,38 @@ try {
     assert.equal(updates.at(-1).loaded, updates[0].total);
     assert.equal(updates.filter(e => e.loaded === e.total).length, 1);
   }
+  const silence = await page.evaluate(async () => {
+    const { Translator, translateSubtitles } = await import('/translate.js');
+    const { Speech } = await import('/speech.js');
+    // Two seconds of silent 16 kHz mono PCM.
+    const sampleRate = 16000;
+    const dataSize = 2 * sampleRate * 2;
+    const wav = new Uint8Array(44 + dataSize);
+    const header = new DataView(wav.buffer);
+    const ascii = new TextEncoder();
+    wav.set(ascii.encode('RIFF'), 0);
+    wav.set(ascii.encode('WAVEfmt '), 8);
+    wav.set(ascii.encode('data'), 36);
+    header.setUint32(4, wav.length - 8, true);
+    header.setUint32(16, 16, true);
+    header.setUint16(20, 1, true);
+    header.setUint16(22, 1, true);
+    header.setUint32(24, sampleRate, true);
+    header.setUint32(28, sampleRate * 2, true);
+    header.setUint16(32, 2, true);
+    header.setUint16(34, 16, true);
+    header.setUint32(40, dataSize, true);
+    const file = new Blob([wav], { type: 'audio/wav' });
+    const transcript = await Speech.transcribe(file, { language: ['en', 'ru'], modelBaseUrl: '/models/' });
+    const events = [];
+    const t = new Translator({ modelBaseUrl: '/models/', onModel: e => events.push(e) });
+    try {
+      const translation = await t.translateSpeech(transcript, 'ru');
+      const subs = await translateSubtitles(t, transcript, 'ru');
+      return { language: transcript.language, text: transcript.text, translation, vtt: subs.toVTT(), srt: subs.toSRT(), events };
+    } finally { t.dispose(); }
+  });
+  assert.deepEqual(silence, { language: 'auto', text: '', translation: '', vtt: 'WEBVTT\n\n', srt: '', events: [] });
   await page.context().setOffline(true);
   const cached = await page.evaluate(async () => {
     const { Translator } = await import('/translate.js');

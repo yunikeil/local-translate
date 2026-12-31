@@ -1,7 +1,7 @@
 {
   "name": "@localruntime/translate",
-  "version": "0.1.0",
-  "description": "Translate text, speech and subtitles between 82 languages in the browser with TinyTranslate and WebAssembly. No runtime dependencies.",
+  "version": "0.1.1",
+  "description": "Translate text between 82 languages in the browser with TinyTranslate and WebAssembly. Add Local Speech for voice input in 73 languages and timed subtitles.",
   "type": "module",
   "license": "Apache-2.0",
   "homepage": "https://yunikeil.github.io/local-translate/",
@@ -55,7 +55,8 @@
   ],
   "scripts": {
     "build": "tsc && node scripts/build.mjs",
-    "test": "npm run build && node --test tests/*.test.mjs",
+    "docs:languages": "node scripts/languages.mjs",
+    "test": "npm run build && node scripts/languages.mjs --check && node --test tests/*.test.mjs",
     "test:browser": "npm run build && node tests/browser.mjs",
     "models": "node scripts/models.mjs",
     "demo": "node scripts/server.mjs",

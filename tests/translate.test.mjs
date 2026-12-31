@@ -32,6 +32,21 @@ test('same-language results and whitespace need no worker', async () => {
   await assert.rejects(t.prepare({ from: 'en', to: 'en' }), /disposed/);
 });
 
+test('silent speech with no detected language needs no worker', async () => {
+  const t = new Translator();
+  for (const text of ['', ' \t\n']) {
+    assert.equal(await t.translateSpeech({ language: 'auto', text }, 'ru'), text);
+  }
+  const silent = { language: 'auto', text: '' };
+  await assert.rejects(t.translateSpeech(silent, 'unknown'), /Unsupported translation language: unknown/);
+  await assert.rejects(t.translateSpeech({ ...silent, text: 'Hello' }, 'ru'), /Unsupported translation language: auto/);
+  await assert.rejects(t.translateSpeech({ ...silent, language: 'unknown' }, 'ru'), /Unsupported translation language: unknown/);
+  await assert.rejects(t.translateSpeech({ ...silent, text: '\0' }, 'ru'), /NUL/);
+  await assert.rejects(t.translate(silent.text, { from: 'auto', to: 'ru' }), /Unsupported translation language: auto/);
+  t.dispose();
+  await assert.rejects(t.translateSpeech(silent, 'unknown'), /disposed/);
+});
+
 test('invalid inputs never trigger a model download', async () => {
   const t = new Translator();
   for (const from of ['auto', './en', 'en/../../', 'constructor', 'unknown', '']) {
